@@ -20,6 +20,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   final _searchController = TextEditingController();
   String _search = '';
   String _category = '';
+  String _sort = '';
 
   static const _categories = <({String label, String value})>[
     (label: 'All items', value: ''),
@@ -48,7 +49,11 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   }
 
   Future<List<WantedPost>> _loadPosts() {
-    return _api!.fetchWantedPosts(search: _search, category: _category);
+    return _api!.fetchWantedPosts(
+      search: _search,
+      category: _category,
+      sort: _sort,
+    );
   }
 
   Future<void> _refresh() async {
@@ -67,6 +72,17 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   void _selectCategory(String value) {
     setState(() {
       _category = value;
+      _postsFuture = _loadPosts();
+    });
+  }
+
+  void _toggleSort() {
+    setState(() {
+      _sort = switch (_sort) {
+        '' => 'budget_asc',
+        'budget_asc' => 'budget_desc',
+        _ => '',
+      };
       _postsFuture = _loadPosts();
     });
   }
@@ -126,19 +142,54 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
           ),
         ),
         const SizedBox(height: 16),
-        TextField(
-          controller: _searchController,
-          textInputAction: TextInputAction.search,
-          onSubmitted: _submitSearch,
-          decoration: InputDecoration(
-            hintText: 'Find a wanted post...',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: IconButton(
-              tooltip: 'Search',
-              onPressed: () => _submitSearch(_searchController.text),
-              icon: const Icon(Icons.arrow_forward),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                onSubmitted: _submitSearch,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: AppColors.lightPaper,
+                  hintText: 'Find a wanted post...',
+                  prefixIcon: const Icon(Icons.search, color: AppColors.violet),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                    borderSide: const BorderSide(color: AppColors.violet),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                    borderSide: const BorderSide(color: AppColors.violet),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                    borderSide: const BorderSide(
+                      color: AppColors.violet,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: _sort == ''
+                  ? 'Sort by budget'
+                  : _sort == 'budget_asc'
+                  ? 'Budget: low to high'
+                  : 'Budget: high to low',
+              onPressed: _toggleSort,
+              icon: const Icon(Icons.swap_vert),
+              style: IconButton.styleFrom(
+                foregroundColor: AppColors.violet,
+                backgroundColor: AppColors.lightPaper,
+                side: const BorderSide(color: AppColors.violet),
+                fixedSize: const Size(54, 54),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         SizedBox(
@@ -191,22 +242,32 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       child: CustomPaint(
         painter: const _BoardTexturePainter(),
         child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: posts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 14,
-              childAspectRatio: .68,
-            ),
-            itemBuilder: (context, index) => _WantedCard(
-              post: posts[index],
-              noteIndex: index,
-              onOffer: () => _showInfo('Offer flow will be connected next.'),
-            ),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: posts.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: .68,
+                ),
+                itemBuilder: (context, index) => _WantedCard(
+                  post: posts[index],
+                  noteIndex: index,
+                  onOffer: () =>
+                      _showInfo('Offer flow will be connected next.'),
+                ),
+              ),
+              const SizedBox(height: 18),
+              _PinInvitation(
+                onTap: () =>
+                    _showInfo('Create a wanted post from the web for now.'),
+              ),
+            ],
           ),
         ),
       ),
@@ -217,6 +278,35 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _PinInvitation extends StatelessWidget {
+  const _PinInvitation({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 116,
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        icon: const Icon(Icons.push_pin_outlined),
+        label: const Text('Pin yours here'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.violet,
+          backgroundColor: AppColors.boardCorkLight.withValues(alpha: .32),
+          side: const BorderSide(color: AppColors.violet),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSizes.radius),
+          ),
+          textStyle: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
   }
 }
 
@@ -321,12 +411,23 @@ class _WantedCard extends StatelessWidget {
           ),
         ),
         if (noteIndex.isEven)
-          const Positioned(top: -11, left: 22, child: _BoardPin())
+          const Positioned(
+            top: -11,
+            left: 0,
+            right: 0,
+            child: Center(child: _BoardPin()),
+          )
         else
           Positioned(
             top: -10,
-            right: 20,
-            child: _BoardTape(color: AppColors.text.withValues(alpha: .85)),
+            left: 0,
+            right: 0,
+            child: Center(
+              child: _BoardTape(
+                color: (noteIndex % 4 == 1 ? AppColors.blue : AppColors.text)
+                    .withValues(alpha: .85),
+              ),
+            ),
           ),
       ],
     );
@@ -393,17 +494,36 @@ class _BoardTexturePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final background = Paint()..color = AppColors.boardCork;
+    final background = Paint()..color = AppColors.boardWood;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
       background,
     );
 
+    final corkRect = Rect.fromLTWH(8, 8, size.width - 16, size.height - 16);
+    final cork = Paint()..color = AppColors.boardCork;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(corkRect, const Radius.circular(10)),
+      cork,
+    );
+
+    final woodGrain = Paint()
+      ..color = AppColors.boardWoodDark.withValues(alpha: .28)
+      ..strokeWidth = 2;
+    for (var x = 4.0; x < size.width; x += 18) {
+      canvas.drawLine(Offset(x, 0), Offset(x, 8), woodGrain);
+      canvas.drawLine(
+        Offset(x, size.height - 8),
+        Offset(x, size.height),
+        woodGrain,
+      );
+    }
+
     final grain = Paint()
       ..color = AppColors.boardGrain.withValues(alpha: .55)
       ..strokeWidth = 1.2;
-    for (var y = 8.0; y < size.height; y += 18) {
-      for (var x = 8.0; x < size.width; x += 22) {
+    for (var y = corkRect.top + 8; y < corkRect.bottom; y += 18) {
+      for (var x = corkRect.left + 8; x < corkRect.right; x += 22) {
         canvas.drawCircle(Offset(x + (y % 10), y), 1.2, grain);
       }
     }
@@ -413,10 +533,7 @@ class _BoardTexturePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(2, 2, size.width - 4, size.height - 4),
-        const Radius.circular(12),
-      ),
+      RRect.fromRectAndRadius(corkRect, const Radius.circular(12)),
       innerBorder,
     );
   }
