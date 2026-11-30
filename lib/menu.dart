@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 
@@ -6,15 +5,17 @@ import 'package:yelloved_mobile/account_profile/account_profile_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/items/items_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/transactions/transaction_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/item_matching/item_matching.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+  const MyHomePage({super.key, required this.title, this.wantedApi});
 
   final String title;
+  final WantedApi? wantedApi;
 
   @override
   State<MyHomePage> createState() => _MyHomePageState();
@@ -39,7 +40,7 @@ class _MyHomePageState extends State<MyHomePage> {
         children: [
           _buildHome(),
           const ItemsPage(),
-          const WantedBoardPage(),
+          WantedBoardPage(api: widget.wantedApi),
           const AccountProfilePage(),
         ],
       ),
@@ -100,7 +101,7 @@ class _MyHomePageState extends State<MyHomePage> {
     final fallbackName =
         '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'.trim();
     final accountName = profile['name']?.toString() ?? fallbackName;
-    
+
     return Column(
       children: [
         const CustomTopNav(),
@@ -119,7 +120,9 @@ class _MyHomePageState extends State<MyHomePage> {
                   const SizedBox(height: 24),
 
                   if (session.isAuthenticated) ...[
-                    Text('Signed in${accountName.isEmpty ? '' : ' as $accountName'}'),
+                    Text(
+                      'Signed in${accountName.isEmpty ? '' : ' as $accountName'}',
+                    ),
                     const SizedBox(height: 16),
                   ],
 
@@ -158,7 +161,9 @@ class _MyHomePageState extends State<MyHomePage> {
                     onPressed: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const MatchingPage()),
+                        MaterialPageRoute(
+                          builder: (context) => const MatchingPage(),
+                        ),
                       );
                     },
                     icon: const Icon(Icons.punch_clock),

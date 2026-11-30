@@ -218,31 +218,34 @@ void main() {
     },
   );
 
-  test('Token authentication is used for writes without a CSRF cookie', () async {
-    final session = AppSession();
-    addTearDown(session.dispose);
-    session.signIn(token: 'mobile-token', usesTokenAuth: true);
-    final client = MockClient((request) async {
-      expect(request.headers['Authorization'], 'Token mobile-token');
-      expect(request.headers['X-CSRFToken'], isNull);
-      expect(request.headers['Cookie'], isNull);
-      return jsonResponse(postJson(), 201);
-    });
-    addTearDown(client.close);
-    final api = WantedApi(
-      client: client,
-      baseUrl: 'https://example.com',
-      session: session,
-    );
+  test(
+    'Token authentication is used for writes without a CSRF cookie',
+    () async {
+      final session = AppSession();
+      addTearDown(session.dispose);
+      session.signIn(token: 'mobile-token', usesTokenAuth: true);
+      final client = MockClient((request) async {
+        expect(request.headers['Authorization'], 'Token mobile-token');
+        expect(request.headers['X-CSRFToken'], isNull);
+        expect(request.headers['Cookie'], isNull);
+        return jsonResponse(postJson(), 201);
+      });
+      addTearDown(client.close);
+      final api = WantedApi(
+        client: client,
+        baseUrl: 'https://example.com',
+        session: session,
+      );
 
-    final post = await api.createWanted(
-      creationToken: 'signed-create-token',
-      title: 'Buku',
-      description: 'For class',
-      budget: '9000',
-    );
-    expect(post.id, postId);
-  });
+      final post = await api.createWanted(
+        creationToken: 'signed-create-token',
+        title: 'Buku',
+        description: 'For class',
+        budget: '9000',
+      );
+      expect(post.id, postId);
+    },
+  );
 
   test('Token endpoints expose the small login and logout contract', () async {
     final requests = <http.Request>[];
