@@ -149,10 +149,20 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, index) {
               final category = _categories[index];
+              final selected = _category == category.value;
               return ChoiceChip(
                 label: Text(category.label),
-                selected: _category == category.value,
+                selected: selected,
                 onSelected: (_) => _selectCategory(category.value),
+                showCheckmark: false,
+                backgroundColor: AppColors.lightPaper,
+                selectedColor: AppColors.violet,
+                side: const BorderSide(color: AppColors.violet),
+                shape: const StadiumBorder(),
+                labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: selected ? AppColors.text : AppColors.violet,
+                  fontWeight: FontWeight.w600,
+                ),
               );
             },
           ),
@@ -165,8 +175,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
           )
         else
           _buildBoard(posts),
-        const SizedBox(height: 24),
-        _buildFooter(),
+        const SizedBox(height: 20),
       ],
     );
   }
@@ -179,44 +188,27 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
         borderRadius: BorderRadius.circular(AppSizes.radius),
         border: Border.all(color: AppColors.boardWoodDark, width: 3),
       ),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: posts.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: .72,
-        ),
-        itemBuilder: (context, index) => _WantedCard(
-          post: posts[index],
-          onOffer: () => _showInfo('Offer flow will be connected next.'),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFooter() {
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      decoration: const BoxDecoration(gradient: AppColors.gradient),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Yelloved',
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(color: AppColors.text, fontWeight: FontWeight.w700),
+      child: CustomPaint(
+        painter: const _BoardTexturePainter(),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: posts.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 14,
+              childAspectRatio: .68,
+            ),
+            itemBuilder: (context, index) => _WantedCard(
+              post: posts[index],
+              noteIndex: index,
+              onOffer: () => _showInfo('Offer flow will be connected next.'),
+            ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Made for UI students · Sustainable living, one preloved item at a time.',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AppColors.text),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -229,75 +221,114 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
 }
 
 class _WantedCard extends StatelessWidget {
-  const _WantedCard({required this.post, required this.onOffer});
+  const _WantedCard({
+    required this.post,
+    required this.noteIndex,
+    required this.onOffer,
+  });
 
   final WantedPost post;
+  final int noteIndex;
   final VoidCallback onOffer;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.lightPaper,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              post.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
+    final noteColor = noteIndex.isEven ? AppColors.text : AppColors.lightBlue;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+          decoration: BoxDecoration(
+            color: noteColor,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33000000),
+                blurRadius: 4,
+                offset: Offset(1, 3),
+              ),
+            ],
           ),
-          Text(
-            'MAX BUDGET',
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(fontWeight: FontWeight.w700, color: AppColors.gray),
-          ),
-          Text(
-            _formatBudget(post.budget),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: AppColors.violet,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.location_on_outlined, size: 14),
-              const SizedBox(width: 2),
               Expanded(
                 child: Text(
-                  post.location.isEmpty ? 'Location not set' : post.location,
-                  maxLines: 1,
+                  post.title,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.violet,
+                  ),
+                ),
+              ),
+              Text(
+                'MAX BUDGET',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.violet,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _formatBudget(post.budget),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.violet,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.location_on_outlined, size: 15),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Text(
+                      post.location.isEmpty
+                          ? 'Location not set'
+                          : post.location,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: onOffer,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.violet,
+                    foregroundColor: AppColors.text,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    textStyle: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  child: const Text('I have it!'),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: onOffer,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                textStyle: Theme.of(context).textTheme.labelLarge,
-              ),
-              child: const Text('I have it!'),
-            ),
+        ),
+        if (noteIndex.isEven)
+          const Positioned(top: -11, left: 22, child: _BoardPin())
+        else
+          Positioned(
+            top: -10,
+            right: 20,
+            child: _BoardTape(color: AppColors.text.withValues(alpha: .85)),
           ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -310,6 +341,88 @@ class _WantedCard extends StatelessWidget {
     );
     return 'Rp $grouped';
   }
+}
+
+class _BoardPin extends StatelessWidget {
+  const _BoardPin();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 23,
+      height: 23,
+      decoration: const BoxDecoration(
+        color: AppColors.error,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x44000000),
+            blurRadius: 3,
+            offset: Offset(1, 2),
+          ),
+        ],
+      ),
+      child: Align(
+        alignment: const Alignment(-.35, -.35),
+        child: Container(
+          width: 5,
+          height: 5,
+          decoration: const BoxDecoration(
+            color: AppColors.lightPaper,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BoardTape extends StatelessWidget {
+  const _BoardTape({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(width: 58, height: 22, color: color);
+  }
+}
+
+class _BoardTexturePainter extends CustomPainter {
+  const _BoardTexturePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final background = Paint()..color = AppColors.boardCork;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
+      background,
+    );
+
+    final grain = Paint()
+      ..color = AppColors.boardGrain.withValues(alpha: .55)
+      ..strokeWidth = 1.2;
+    for (var y = 8.0; y < size.height; y += 18) {
+      for (var x = 8.0; x < size.width; x += 22) {
+        canvas.drawCircle(Offset(x + (y % 10), y), 1.2, grain);
+      }
+    }
+
+    final innerBorder = Paint()
+      ..color = AppColors.boardWoodDark.withValues(alpha: .45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(2, 2, size.width - 4, size.height - 4),
+        const Radius.circular(12),
+      ),
+      innerBorder,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BoardTexturePainter oldDelegate) => false;
 }
 
 class _StatusView extends StatelessWidget {
