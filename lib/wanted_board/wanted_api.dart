@@ -4,19 +4,21 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:yelloved_mobile/core/api_config.dart';
+import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/core/app_session.dart';
 
 import 'wanted_post.dart';
 
 /// No request runs until a method is called. This class is not wired to a page.
-/// Wanted uses Django sessions, not the Bearer/Token auth in AccountApi.
-/// Native: supply the sessionId from login through setSession().
-/// Web: inject a shared BrowserClient with withCredentials = true. The browser
-/// manages cookies; cross-origin access still needs backend CORS/CSRF setup.
+/// Public reads work without credentials. Authenticated writes can use the
+/// shared TokenAuthentication session; the older session + CSRF path remains
+/// available for browser flows.
 class WantedApi {
   WantedApi({
     http.Client? client,
     String baseUrl = ApiConfig.baseUrl,
     this.timeout = const Duration(seconds: 15),
+    this.session,
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null,
        _baseUri = Uri.parse(baseUrl);
@@ -26,6 +28,7 @@ class WantedApi {
   final bool _ownsClient;
   final Uri _baseUri;
   final Duration timeout;
+  final AppSession? session;
   String? _sessionId;
   String? _csrfToken;
   String? _csrfCookie;
@@ -194,6 +197,33 @@ class WantedApi {
     return WantedPost.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Exchange Django credentials for a token used by subsequent writes.
+  Future<String> obtainToken({
+    required String username,
+    required String password,
+  }) async {
+    final data = await _request(
+      'POST',
+      '${_path}auth/token/',
+      body: {'username': username, 'password': password},
+      skipCsrf: true,
+    );
+    final token = data is Map ? data['token'] : null;
+    if (token is! String || token.isEmpty) {
+      throw const WantedApiException('Login response tidak berisi token.');
+    }
+    return token;
+  }
+
+  Future<void> logoutToken({required String token}) async {
+    await _request(
+      'POST',
+      '${_path}auth/logout/',
+      skipCsrf: true,
+      authorization: 'Token $token',
+    );
+  }
+
   // An injected client may be shared with login/other modules: caller closes it.
   void close() {
     if (_ownsClient) _client.close();
@@ -222,10 +252,15 @@ class WantedApi {
     String path, {
     Map<String, String>? query,
     Map<String, dynamic>? body,
+    bool skipCsrf = false,
+    String? authorization,
   }) async {
     final uri = _baseUri.resolve(path).replace(queryParameters: query);
     final request = http.Request(method, uri);
     request.headers['Accept'] = 'application/json';
+    final authHeader = authorization ?? session?.authorizationHeader;
+    final usesTokenAuth = authHeader?.startsWith('Token ') ?? false;
+    if (authHeader != null) request.headers['Authorization'] = authHeader;
     if (!kIsWeb) {
       final cookies = [
         if (_sessionId != null) 'sessionid=$_sessionId',
@@ -233,7 +268,7 @@ class WantedApi {
       ];
       if (cookies.isNotEmpty) request.headers['Cookie'] = cookies.join('; ');
     }
-    if (method != 'GET' && method != 'HEAD') {
+    if (method != 'GET' && method != 'HEAD' && !skipCsrf && !usesTokenAuth) {
       if (_csrfToken == null) {
         throw const WantedApiException(
           'Login lalu ambil create-options untuk token CSRF.',
