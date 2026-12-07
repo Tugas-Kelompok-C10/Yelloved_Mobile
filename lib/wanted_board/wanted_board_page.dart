@@ -162,8 +162,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     WantedPost post, {
     required BuildContext feedbackContext,
   }) async {
-    await Navigator.push<void>(
-      feedbackContext,
+    await Navigator.of(feedbackContext, rootNavigator: true).push<void>(
       MaterialPageRoute<void>(
         builder: (detailContext) => WantedPostDetailPage(
           post: post,
