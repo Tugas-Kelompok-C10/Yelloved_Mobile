@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:yelloved_mobile/main.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/items/items_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 
 void main() {
@@ -63,7 +64,7 @@ void main() {
     }
 
     await openTab('Catalogue');
-    expect(find.text('Your posted items will appear here.'), findsOneWidget);
+    expect(find.byType(ItemsPage), findsOneWidget);
     expect(find.byType(AppBar), findsOneWidget);
 
     await openTab('Wanted Board');
