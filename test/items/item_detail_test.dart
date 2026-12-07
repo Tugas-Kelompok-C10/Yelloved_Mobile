@@ -58,7 +58,7 @@ Future<void> _openDetail(
 
 void main() {
   testWidgets(
-    'detail shows guest actions, seller sections, and private contacts stay hidden',
+    'exchange detail shows seller sections without unsupported actions or contacts',
     (tester) async {
       final session = AppSession();
       await _openDetail(
@@ -71,18 +71,16 @@ void main() {
         }),
       );
 
-      expect(find.text('Exchange'), findsOneWidget);
+      expect(find.text('Exchange'), findsNWidgets(2));
       expect(find.byIcon(Icons.image_not_supported_outlined), findsOneWidget);
-      expect(find.text('Buy'), findsOneWidget);
-      expect(find.byTooltip('Add to cart'), findsOneWidget);
-      expect(find.text('Make an offer'), findsOneWidget);
-      expect(find.text('Chat'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Log in to save to favorites'));
-      await tester.pumpAndSettle();
-      expect(find.text('Login route'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.favorite_border), findsNothing);
+      expect(find.text('Buy'), findsNothing);
+      expect(find.text('Make an offer'), findsNothing);
+      expect(find.text('Chat'), findsNothing);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).bottomNavigationBar,
+        isNull,
+      );
 
       await tester.scrollUntilVisible(
         find.text('Seller information and socials').hitTestable(),
@@ -105,6 +103,29 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the guest cart action opens the account route for a sale', (
+    tester,
+  ) async {
+    await _openDetail(
+      tester,
+      AppSession(),
+      MockClient((request) async {
+        expect(request.method, 'GET');
+        return _detail(sale: true);
+      }),
+    );
+
+    final login = find.text('Log in to add to cart');
+    expect(login, findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byType(ListView)).dy,
+      lessThan(tester.getTopLeft(login).dy),
+    );
+    await tester.tap(login);
+    await tester.pumpAndSettle();
+    expect(find.text('Login route'), findsOneWidget);
+  });
 
   testWidgets('signed-in sale adds the selected item with the app token', (
     tester,
@@ -130,7 +151,12 @@ void main() {
 
     expect(find.text('Rp150.000'), findsOneWidget);
     expect(find.text('Buy'), findsNothing);
-    await tester.tap(find.text('Add to cart'));
+    final cart = find.text('Add to cart');
+    expect(
+      tester.getBottomLeft(find.byType(ListView)).dy,
+      lessThan(tester.getTopLeft(cart).dy),
+    );
+    await tester.tap(cart);
     await tester.pumpAndSettle();
     expect(additions, 1);
     expect(
