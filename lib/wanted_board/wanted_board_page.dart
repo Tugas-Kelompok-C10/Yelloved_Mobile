@@ -162,8 +162,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     WantedPost post, {
     required BuildContext feedbackContext,
   }) async {
-    await Navigator.push<void>(
-      feedbackContext,
+    await Navigator.of(feedbackContext, rootNavigator: true).push<void>(
       MaterialPageRoute<void>(
         builder: (detailContext) => WantedPostDetailPage(
           post: post,
@@ -825,39 +824,65 @@ class _WantedCardState extends State<_WantedCard> {
           cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              transform: Matrix4.identity()
-                ..translateByDouble(0.0, _hovered ? -5.0 : 0.0, 0.0, 1.0),
-              transformAlignment: Alignment.center,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(12, 28, 12, 14),
-                    decoration: BoxDecoration(
-                      color: noteColor,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x33000000),
-                          blurRadius: 4,
-                          offset: Offset(1, 3),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            widget.post.title,
-                            maxLines: 2,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: widget.onTap,
+              borderRadius: BorderRadius.circular(18),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                transform: Matrix4.identity()
+                  ..translateByDouble(0.0, _hovered ? -5.0 : 0.0, 0.0, 1.0),
+                transformAlignment: Alignment.center,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(12, 28, 12, 14),
+                      decoration: BoxDecoration(
+                        color: noteColor,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 4,
+                            offset: Offset(1, 3),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.post.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.violet,
+                                  ),
+                            ),
+                          ),
+                          Text(
+                            'MAX BUDGET',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  fontSize: 10,
+                                  letterSpacing: 1.2,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.violet,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _formatBudget(widget.post.budget),
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
@@ -866,87 +891,69 @@ class _WantedCardState extends State<_WantedCard> {
                                   color: AppColors.violet,
                                 ),
                           ),
-                        ),
-                        Text(
-                          'MAX BUDGET',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                fontSize: 10,
-                                letterSpacing: 1.2,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.violet,
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(Icons.location_on_outlined, size: 15),
+                              const SizedBox(width: 2),
+                              Expanded(
+                                child: Text(
+                                  widget.post.location.isEmpty
+                                      ? 'Location not set'
+                                      : widget.post.location,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                               ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _formatBudget(widget.post.budget),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.violet,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on_outlined, size: 15),
-                            const SizedBox(width: 2),
-                            Expanded(
-                              child: Text(
-                                widget.post.location.isEmpty
-                                    ? 'Location not set'
-                                    : widget.post.location,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: widget.onOffer,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.violet,
-                              foregroundColor: AppColors.text,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              textStyle: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            child: const Text('I have it!'),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (widget.noteIndex.isEven)
-                    const Positioned(
-                      top: -11,
-                      left: 0,
-                      right: 0,
-                      child: Center(child: _BoardPin(color: AppColors.error)),
-                    )
-                  else
-                    Positioned(
-                      top: -10,
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                        child: _BoardTape(
-                          color:
-                              (widget.noteIndex % 4 == 1
-                                      ? AppColors.blue
-                                      : AppColors.text)
-                                  .withValues(alpha: .88),
-                        ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: widget.onOffer,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.violet,
+                                foregroundColor: AppColors.text,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                textStyle: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              child: const Text('I have it!'),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                    if (widget.noteIndex.isEven)
+                      const Positioned(
+                        top: -11,
+                        left: 0,
+                        right: 0,
+                        child: Center(child: _BoardPin(color: AppColors.error)),
+                      )
+                    else
+                      Positioned(
+                        top: -10,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: _BoardTape(
+                            color:
+                                (widget.noteIndex % 4 == 1
+                                        ? AppColors.blue
+                                        : AppColors.text)
+                                    .withValues(alpha: .88),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
