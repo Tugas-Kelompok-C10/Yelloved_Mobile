@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
+import 'package:yelloved_mobile/theme/app_sizes.dart';
 
 import 'catalogue_api.dart';
 import 'catalogue_filters.dart';
@@ -111,83 +112,150 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   @override
   Widget build(BuildContext context) {
     final authorization = AppSessionScope.of(context).authorizationHeader;
-    final canManage = widget.api.canManageItem(widget.itemId, authorization);
     return PopScope(
       canPop: !_deleting,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Detail barang')),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: FutureBuilder<CatalogueItemDetail>(
-                future: _detail,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        semanticsLabel: 'Memuat detail barang',
-                      ),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        if (snapshot.error is CatalogueItemUnavailable)
-                          const CatalogueMessage(
-                            icon: Icons.inventory_2_outlined,
-                            title: 'Barang sudah tidak tersedia.',
-                            detail: 'Barang mungkin sudah terjual atau ditarik dari Catalogue.',
-                          )
-                        else
-                          CatalogueMessage(
-                            icon: Icons.cloud_off_outlined,
-                            title: 'Detail barang gagal dimuat.',
-                            detail: 'Periksa koneksi, lalu coba lagi.',
-                            action: FilledButton(
-                              onPressed: _retry,
-                              child: const Text('Coba Lagi'),
-                            ),
-                          ),
-                      ],
-                    );
-                  }
-                  final detail = snapshot.requireData;
-                  return _ItemDetails(
-                    detail: detail,
-                    api: widget.api,
-                    ownerActions: canManage
-                        ? Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _deleting
-                                    ? null
-                                    : () => _edit(detail),
-                                icon: const Icon(Icons.edit_outlined),
-                                label: const Text('Edit'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _deleting
-                                    ? null
-                                    : () => _confirmDelete(detail),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .error,
-                                ),
-                                icon: const Icon(Icons.delete_outline),
-                                label: Text(_deleting ? 'Menghapus…' : 'Hapus'),
-                              ),
-                            ],
-                          )
-                        : null,
-                  );
-                },
+      child: FutureBuilder<CatalogueItemDetail>(
+        future: _detail,
+        builder: (context, snapshot) {
+          final detail = snapshot.connectionState == ConnectionState.done
+              ? snapshot.data
+              : null;
+          final actions = detail == null
+              ? null
+              : _actions(detail, authorization);
+
+          return Scaffold(
+            backgroundColor: AppColors.lightPaper,
+            appBar: AppBar(
+              title: const Text('Item detail'),
+              centerTitle: true,
+              toolbarHeight: 64,
+              scrolledUnderElevation: 0,
+              flexibleSpace: const DecoratedBox(
+                decoration: BoxDecoration(gradient: AppColors.gradient),
               ),
             ),
+            body: SafeArea(
+              top: false,
+              bottom: actions == null,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: _body(snapshot, detail),
+                ),
+              ),
+            ),
+            bottomNavigationBar: actions == null
+                ? null
+                : _DetailActionBar(child: actions),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _body(
+    AsyncSnapshot<CatalogueItemDetail> snapshot,
+    CatalogueItemDetail? detail,
+  ) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: 'Memuat detail barang',
+        ),
+      );
+    }
+    if (detail != null) return _ItemDetails(detail: detail);
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (snapshot.error is CatalogueItemUnavailable)
+          const CatalogueMessage(
+            icon: Icons.inventory_2_outlined,
+            title: 'Barang sudah tidak tersedia.',
+            detail: 'Barang mungkin sudah terjual atau ditarik dari Catalogue.',
+          )
+        else
+          CatalogueMessage(
+            icon: Icons.cloud_off_outlined,
+            title: 'Detail barang gagal dimuat.',
+            detail: 'Periksa koneksi, lalu coba lagi.',
+            action: FilledButton(
+              onPressed: _retry,
+              child: const Text('Coba Lagi'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget? _actions(CatalogueItemDetail detail, String? authorization) {
+    if (widget.api.canManageItem(detail.item.id, authorization)) {
+      return Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          FilledButton.icon(
+            onPressed: _deleting ? null : () => _edit(detail),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit'),
+            style: _primaryActionStyle,
+          ),
+          OutlinedButton.icon(
+            onPressed: _deleting ? null : () => _confirmDelete(detail),
+            icon: const Icon(Icons.delete_outline),
+            label: Text(_deleting ? 'Menghapus…' : 'Hapus'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.text,
+              side: const BorderSide(color: AppColors.text),
+              minimumSize: const Size(110, 48),
+            ),
+          ),
+        ],
+      );
+    }
+    if (detail.status != 'available' || detail.listingType != 'sale') {
+      return null;
+    }
+    if (authorization != null) {
+      return _AddToCart(itemId: detail.item.id, api: widget.api);
+    }
+
+    return FilledButton.icon(
+      onPressed: () => Navigator.of(context).pushNamed<void>('/account'),
+      icon: const Icon(Icons.shopping_cart_outlined),
+      label: const Text('Log in to add to cart'),
+      style: _primaryActionStyle,
+    );
+  }
+}
+
+final _primaryActionStyle = FilledButton.styleFrom(
+  backgroundColor: AppColors.text,
+  foregroundColor: AppColors.violet,
+  minimumSize: const Size(110, 48),
+  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+);
+
+class _DetailActionBar extends StatelessWidget {
+  const _DetailActionBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppColors.gradient),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 648),
+            child: SizedBox(width: double.infinity, child: child),
           ),
         ),
       ),
@@ -196,24 +264,43 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 }
 
 class _ItemDetails extends StatelessWidget {
-  const _ItemDetails({
-    required this.detail,
-    required this.api,
-    this.ownerActions,
-  });
+  const _ItemDetails({required this.detail});
 
   final CatalogueItemDetail detail;
-  final CatalogueApi api;
-  final Widget? ownerActions;
+
+  static const _categories = {
+    'electronics': 'Electronics',
+    'books': 'Books & Study',
+    'home': 'Dorm essentials',
+    'kitchen_houseware': 'Kitchen & Houseware',
+    'accessories': 'Accessories',
+  };
 
   @override
   Widget build(BuildContext context) {
-    final session = AppSessionScope.of(context);
     final item = detail.item;
     final textTheme = Theme.of(context).textTheme;
-    final condition = _label('condition', detail.condition);
-    final category = _label('category', detail.category);
-    final listingType = _label('listing_type', detail.listingType);
+    final condition = switch (detail.condition) {
+      'like_new' => 'Very good',
+      'good' => 'Good',
+      'fair' => 'Well used',
+      _ => detail.condition,
+    };
+    final conditionChip = switch (detail.condition) {
+      'like_new' => 'Very good condition',
+      'good' => 'Good condition',
+      _ => condition,
+    };
+    final category =
+        _categories[detail.category] ??
+        catalogueFilters['category']!.options[detail.category] ??
+        detail.category;
+    final listingType = switch (detail.listingType) {
+      'sale' => 'For sale',
+      'free' => 'Free',
+      'swap' => 'Exchange',
+      _ => detail.listingType,
+    };
     final status = switch (detail.status) {
       'available' => 'Available',
       'sold' => 'Sold',
@@ -227,98 +314,97 @@ class _ItemDetails extends StatelessWidget {
     };
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
       children: [
-        Card(
-          margin: EdgeInsets.zero,
-          elevation: 0,
-          clipBehavior: Clip.antiAlias,
+        AspectRatio(
+          aspectRatio: 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppSizes.radius + 4),
+            child: ColoredBox(
+              color: AppColors.text,
+              child: CataloguePhoto(photoUrl: item.photoUrl),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AspectRatio(
-                aspectRatio: 4 / 3,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(
-                      color: AppColors.lightYellow,
-                      child: CataloguePhoto(
-                        photoUrl: item.photoUrl,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    if (!session.isAuthenticated)
-                      Positioned(
-                        right: 10,
-                        top: 10,
-                        child: IconButton.filledTonal(
-                          tooltip: 'Log in to save to favorites',
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.lightPaper,
-                            foregroundColor: AppColors.violet,
-                          ),
-                          onPressed: () => _openLogin(context),
-                          icon: const Icon(Icons.favorite_border),
-                        ),
-                      ),
-                  ],
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _DetailChip(label: listingType, color: AppColors.text),
+                  _DetailChip(
+                    label: category,
+                    color: AppColors.violetLightHover,
+                  ),
+                  _DetailChip(label: conditionChip, color: AppColors.lightBlue),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Semantics(
+                header: true,
+                child: Text(
+                  item.title,
+                  style: textTheme.titleLarge?.copyWith(
+                    fontSize: 24,
+                    letterSpacing: -.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(16),
+              const SizedBox(height: 6),
+              Text(
+                price,
+                style: textTheme.titleLarge?.copyWith(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.violet,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.location_on_outlined, size: 19),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(item.location)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const _DetailDivider(),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: AppColors.text,
+                foregroundColor: AppColors.violet,
+                radius: 25,
+                child: Icon(Icons.person_outline),
+              ),
+              SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        item.title,
-                        style: textTheme.titleLarge?.copyWith(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
                     Text(
-                      [condition, category, listingType].join(' · '),
-                      style: textTheme.bodySmall,
+                      'Seller',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      price,
-                      style: textTheme.titleLarge?.copyWith(
-                        color: AppColors.violet,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    const Divider(height: 1),
-                    const SizedBox(height: 12),
-                    if (ownerActions case final actions?)
-                      actions
-                    else if (!session.isAuthenticated)
-                      const _GuestItemActions()
-                    else ...[
-                      if (detail.status == 'available' &&
-                          detail.listingType == 'sale') ...[
-                        _AddToCart(itemId: item.id, api: api),
-                        const SizedBox(height: 8),
-                      ],
-                      Text(
-                        'Checkout, penawaran, dan chat penjual belum terhubung di aplikasi.',
-                        style: textTheme.bodySmall,
-                      ),
-                    ],
+                    Text('Profil penjual belum tersedia.'),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const _DetailDivider(),
         _DetailSection(
           title: 'Item details',
           children: [
@@ -328,111 +414,175 @@ class _ItemDetails extends StatelessWidget {
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: Divider(height: 1),
+              child: Divider(color: AppColors.border, height: 1),
             ),
-            _ItemSpec(label: 'Condition', value: condition),
-            _ItemSpec(label: 'Category', value: category),
-            _ItemSpec(label: 'Location', value: item.location),
-            _ItemSpec(label: 'Status', value: status),
+            _ItemSpec(label: 'Condition', value: Text(condition)),
+            _ItemSpec(label: 'Category', value: Text(category)),
+            _ItemSpec(label: 'Location', value: Text(item.location)),
+            _ItemSpec(
+              label: 'Status',
+              value: _DetailChip(label: status, color: AppColors.text),
+            ),
           ],
         ),
-        const SizedBox(height: 14),
+        const _DetailDivider(),
         const _DetailSection(
           title: 'Seller reviews',
-          children: [Text('Ulasan penjual belum terhubung di aplikasi.')],
+          children: [
+            _UnavailableDetail(
+              message: 'Ulasan penjual belum terhubung di aplikasi.',
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
+        const _DetailDivider(),
         const _DetailSection(
           title: 'More from this seller',
           children: [
-            Text('Barang lain dari penjual ini belum tersedia di aplikasi.'),
+            _UnavailableDetail(
+              message:
+                  'Barang lain dari penjual ini belum tersedia di aplikasi.',
+            ),
           ],
         ),
-        const SizedBox(height: 14),
-        Card(
-          margin: EdgeInsets.zero,
-          elevation: 0,
-          clipBehavior: Clip.antiAlias,
-          child: ExpansionTile(
-            title: const Text(
-              'Seller information and socials',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            children: [
-              Text('Meet the seller', style: textTheme.titleMedium),
-              const SizedBox(height: 6),
-              const Text(
-                'Profil dan kontak penjual belum terhubung di aplikasi.',
-              ),
-              if (!session.isAuthenticated)
-                TextButton(
-                  onPressed: () => _openLogin(context),
-                  child: const Text('Log in'),
-                ),
-            ],
+        const _DetailDivider(),
+        ExpansionTile(
+          title: Text(
+            'Seller information and socials',
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+          childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          shape: const Border(),
+          collapsedShape: const Border(),
+          children: [
+            Text('Meet the seller', style: textTheme.titleSmall),
+            const SizedBox(height: 4),
+            const Text(
+              'Profil dan kontak penjual belum terhubung di aplikasi.',
+            ),
+          ],
         ),
+        const Divider(color: AppColors.violetLightHover),
       ],
     );
   }
-
-  String _label(String field, String value) =>
-      catalogueFilters[field]?.options[value] ?? value;
 }
 
-void _openLogin(BuildContext context) {
-  Navigator.of(context).pushNamed<void>('/account');
-}
+class _DetailChip extends StatelessWidget {
+  const _DetailChip({required this.label, required this.color});
 
-class _GuestItemActions extends StatelessWidget {
-  const _GuestItemActions();
+  final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton(
-                onPressed: () => _openLogin(context),
-                child: const Text('Buy'),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: AppColors.violet,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailDivider extends StatelessWidget {
+  const _DetailDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 40, color: AppColors.violetLightHover);
+}
+
+class _DetailSection extends StatelessWidget {
+  const _DetailSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700, fontSize: 18),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _UnavailableDetail extends StatelessWidget {
+  const _UnavailableDetail({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.lightYellow,
+        borderRadius: BorderRadius.circular(AppSizes.radius),
+      ),
+      child: Padding(padding: const EdgeInsets.all(14), child: Text(message)),
+    );
+  }
+}
+
+class _ItemSpec extends StatelessWidget {
+  const _ItemSpec({required this.label, required this.value});
+
+  final String label;
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: style?.copyWith(color: const Color(0xFF625E50)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(fontWeight: FontWeight.w600),
+                child: value,
               ),
             ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'Add to cart',
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.text,
-                foregroundColor: AppColors.violet,
-              ),
-              onPressed: () => _openLogin(context),
-              icon: const Icon(Icons.shopping_cart_outlined),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            OutlinedButton(
-              onPressed: () => _openLogin(context),
-              child: const Text('Make an offer'),
-            ),
-            OutlinedButton(
-              onPressed: () => _openLogin(context),
-              child: const Text('Chat'),
-            ),
-          ],
-        ),
-        Text(
-          'Masuk untuk melanjutkan.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -483,78 +633,26 @@ class _AddToCartState extends State<_AddToCart> {
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!_inCart)
           FilledButton.icon(
             onPressed: _adding ? null : _add,
             icon: const Icon(Icons.shopping_cart_outlined),
+            style: _primaryActionStyle,
             label: Text(_adding ? 'Menambahkan…' : 'Add to cart'),
           ),
         if (_message case final message?)
-          Semantics(liveRegion: true, child: Text(message)),
-      ],
-    );
-  }
-}
-
-class _DetailSection extends StatelessWidget {
-  const _DetailSection({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ItemSpec extends StatelessWidget {
-  const _ItemSpec({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: Text(label)),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 2,
+          Semantics(
+            liveRegion: true,
             child: Text(
-              value,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.text),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
