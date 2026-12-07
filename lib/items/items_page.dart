@@ -273,103 +273,107 @@ class _ItemsPageState extends State<ItemsPage> {
   Widget _searchPanel(BuildContext context) {
     final searchBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: const BorderSide(color: AppColors.violet),
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.lightPaper,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(AppSizes.radius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _search,
-                    maxLength: 200,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      labelText: 'Cari barang',
-                      prefixIcon: const Icon(CupertinoIcons.search, size: 20),
-                      suffixIcon: ValueListenableBuilder(
-                        valueListenable: _search,
-                        builder: (context, value, child) => value.text.isEmpty
-                            ? const SizedBox.shrink()
-                            : IconButton(
-                                tooltip: 'Hapus pencarian',
-                                onPressed: () {
-                                  _search.clear();
-                                  _reload();
-                                },
-                                icon: const Icon(Icons.close_rounded),
-                              ),
-                      ),
-                      counterText: '',
-                      floatingLabelBehavior: FloatingLabelBehavior.never,
-                      filled: true,
-                      fillColor: AppColors.paper,
-                      enabledBorder: searchBorder,
-                      focusedBorder: searchBorder.copyWith(
-                        borderSide: const BorderSide(
-                          color: AppColors.violet,
-                          width: 1.5,
-                        ),
-                      ),
+            Expanded(
+              child: TextField(
+                controller: _search,
+                maxLength: 200,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Cari barang...',
+                  prefixIcon: const Icon(Icons.search, color: AppColors.violet),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  suffixIconConstraints: const BoxConstraints(),
+                  suffixIcon: ValueListenableBuilder(
+                    valueListenable: _search,
+                    builder: (context, value, child) => value.text.isEmpty
+                        ? const SizedBox.shrink()
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            onPressed: () {
+                              _search.clear();
+                              _reload();
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                  counterText: '',
+                  filled: true,
+                  fillColor: AppColors.lightPaper,
+                  border: searchBorder,
+                  enabledBorder: searchBorder,
+                  focusedBorder: searchBorder.copyWith(
+                    borderSide: const BorderSide(
+                      color: AppColors.violet,
+                      width: 2,
                     ),
-                    onChanged: (_) {
-                      _debounce?.cancel();
-                      _debounce = Timer(
-                        const Duration(milliseconds: 300),
-                        _reload,
-                      );
-                    },
-                    onSubmitted: (_) => _reload(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  tooltip: 'Reset pencarian dan filter',
-                  onPressed: _reset,
-                  icon: const Icon(Icons.restart_alt_rounded),
-                ),
-              ],
+                onChanged: (_) {
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 300), _reload);
+                },
+                onSubmitted: (_) => _reload(),
+              ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final entry in catalogueFilters.entries)
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        _chooseFilter(context, entry.key, entry.value),
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(CupertinoIcons.chevron_down, size: 13),
-                    label: Text(
-                      entry.value.options[_selection[entry.key]] ??
-                          entry.value.label,
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: _selection.containsKey(entry.key)
-                          ? AppColors.text
-                          : AppColors.paper,
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
-                  ),
-              ],
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Reset pencarian dan filter',
+              onPressed: _reset,
+              icon: const Icon(Icons.restart_alt_rounded),
+              style: IconButton.styleFrom(
+                foregroundColor: AppColors.violet,
+                backgroundColor: AppColors.lightPaper,
+                side: const BorderSide(color: AppColors.violet),
+                fixedSize: const Size(54, 54),
+                shape: const CircleBorder(),
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final entry in catalogueFilters.entries)
+                _filterButton(context, entry.key, entry.value),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _filterButton(
+    BuildContext context,
+    String parameter,
+    CatalogueFilter filter,
+  ) {
+    final selected = _selection[parameter];
+    return OutlinedButton.icon(
+      onPressed: () => _chooseFilter(context, parameter, filter),
+      iconAlignment: IconAlignment.end,
+      icon: const Icon(CupertinoIcons.chevron_down, size: 13),
+      label: Text(filter.options[selected] ?? filter.label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: selected == null ? AppColors.violet : AppColors.text,
+        backgroundColor: selected == null
+            ? AppColors.lightPaper
+            : AppColors.violet,
+        side: const BorderSide(color: AppColors.violet),
+        shape: const StadiumBorder(),
+        minimumSize: const Size(0, 38),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        textStyle: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }

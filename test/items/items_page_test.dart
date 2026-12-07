@@ -209,10 +209,11 @@ void main() {
       expect(find.text('Lampu kamar dari detail'), findsOneWidget);
       expect(find.text('Lampu meja'), findsNothing);
       expect(find.text('Rp60.000'), findsOneWidget);
-      expect(find.text('Beji, Depok'), findsOneWidget);
-      expect(find.text('Elektronik'), findsOneWidget);
-      expect(find.text('Baik'), findsOneWidget);
-      expect(find.text('Baik · Elektronik · Jual'), findsOneWidget);
+      expect(find.text('Beji, Depok'), findsWidgets);
+      expect(find.text('Electronics'), findsWidgets);
+      expect(find.text('For sale'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Good').hitTestable(), 180);
+      expect(find.text('Good'), findsOneWidget);
       expect(find.text('Available'), findsOneWidget);
       expect(find.text('Lampu baca dengan kabel panjang.'), findsOneWidget);
 
@@ -305,8 +306,22 @@ void main() {
       );
       await tester.pumpWidget(_catalogue(api));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Tipe Listing'));
-      expect(tester.getRect(find.text('Tipe Listing')).right, lessThan(width));
+      final category = find.text('Kategori');
+      final listingType = find.text('Tipe Listing');
+      final filters = find.ancestor(
+        of: listingType,
+        matching: find.byType(SingleChildScrollView),
+      );
+      await tester.ensureVisible(filters);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(category).dy, tester.getTopLeft(listingType).dy);
+      await tester.dragUntilVisible(
+        listingType.hitTestable(),
+        filters,
+        const Offset(-160, 0),
+      );
+      expect(tester.getRect(listingType).right, lessThan(width));
+      expect(listingType.hitTestable(), findsOneWidget);
 
       await tester.dragUntilVisible(
         find.text(title),
