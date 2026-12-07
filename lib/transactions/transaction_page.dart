@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'transaction_detail_page.dart';
 import '../models/transaction.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
 
 class TransactionPage extends StatefulWidget {
   const TransactionPage({super.key});
@@ -63,11 +64,11 @@ class _TransactionPageState extends State<TransactionPage>
   Color getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'completed':
-        return Colors.green;
+        return AppColors.success;
       case 'cancelled':
-        return Colors.red;
+        return AppColors.error;
       default:
-        return Colors.orange;
+        return Colors.orange.shade700;
     }
   }
 
@@ -75,32 +76,44 @@ class _TransactionPageState extends State<TransactionPage>
     required String selectedStatus,
     required Function(String) onSelected,
   }) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 12,
-      ),
-      child: Row(
-        children: statusFilters.map((filter) {
-          final isSelected = selectedStatus == filter['value'];
+    return Container(
+      color: AppColors.paper,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
+        child: Row(
+          children: statusFilters.map((filter) {
+            final isSelected = selectedStatus == filter['value'];
 
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(filter['label']!),
-              selected: isSelected,
-              selectedColor: Colors.green,
-              labelStyle: TextStyle(
-                color: isSelected ? Colors.white : Colors.black87,
-                fontWeight: FontWeight.w500,
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(filter['label']!),
+                selected: isSelected,
+                selectedColor: AppColors.success,
+                backgroundColor: AppColors.paper,
+                side: BorderSide(
+                  color: isSelected
+                      ? AppColors.success
+                      : AppColors.border,
+                ),
+                labelStyle: TextStyle(
+                  color: isSelected
+                      ? AppColors.violet
+                      : AppColors.violet,
+                  fontWeight: FontWeight.w500,
+                ),
+                checkmarkColor: AppColors.violet,
+                onSelected: (_) {
+                  onSelected(filter['value']!);
+                },
               ),
-              onSelected: (_) {
-                onSelected(filter['value']!);
-              },
-            ),
-          );
-        }).toList(),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -115,7 +128,9 @@ class _TransactionPageState extends State<TransactionPage>
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
-            child: CircularProgressIndicator(),
+            child: CircularProgressIndicator(
+              color: AppColors.success,
+            ),
           );
         }
 
@@ -126,6 +141,9 @@ class _TransactionPageState extends State<TransactionPage>
               child: Text(
                 snapshot.error.toString(),
                 textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.violet,
+                ),
               ),
             ),
           );
@@ -142,6 +160,10 @@ class _TransactionPageState extends State<TransactionPage>
                       : 'Belum ada transaksi penjualan.'
                   : 'Tidak ada transaksi dengan status ${status.toUpperCase()}.',
               textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.violet,
+                fontSize: 14,
+              ),
             ),
           );
         }
@@ -165,6 +187,15 @@ class _TransactionPageState extends State<TransactionPage>
     );
 
     return Card(
+      color: AppColors.lightPaper,
+      elevation: 1,
+      shadowColor: AppColors.violet.withValues(alpha: 0.08),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(
+          color: AppColors.border,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
@@ -187,29 +218,52 @@ class _TransactionPageState extends State<TransactionPage>
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
+                  color: AppColors.violet,
                 ),
               ),
-              const SizedBox(height: 8),
-              Text('Transaction ID: ${transaction.orderId}'),
-              Text('Quantity: ${transaction.quantity}'),
-              Text('Total: ${formatRupiah(transaction.totalAmount)}'),
-              Text('Payment: ${transaction.paymentMethod}'),
               const SizedBox(height: 8),
               Text(
-                transaction.transactionStatus,
-                style: TextStyle(
-                  color: statusColor,
-                  fontWeight: FontWeight.bold,
+                'Transaction ID: ${transaction.orderId}',
+                style: const TextStyle(color: AppColors.violet),
+              ),
+              Text(
+                'Quantity: ${transaction.quantity}',
+                style: const TextStyle(color: AppColors.violet),
+              ),
+              Text(
+                'Total: ${formatRupiah(transaction.totalAmount)}',
+                style: const TextStyle(color: AppColors.violet),
+              ),
+              Text(
+                'Payment: ${transaction.paymentMethod}',
+                style: const TextStyle(color: AppColors.violet),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  transaction.transactionStatus,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               const Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Text(
                     'Lihat Detail',
                     style: TextStyle(
-                      color: Colors.green,
+                      color: AppColors.violet,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -217,7 +271,7 @@ class _TransactionPageState extends State<TransactionPage>
                   Icon(
                     Icons.arrow_forward_ios,
                     size: 14,
-                    color: Colors.green,
+                    color: AppColors.violet,
                   ),
                 ],
               ),
@@ -289,15 +343,24 @@ class _TransactionPageState extends State<TransactionPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.paper,
       appBar: AppBar(
-        title: const Text('My Transactions'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
+        title: const Text(
+          'My Transactions',
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: AppColors.text,
+          ),
+        ),
+        backgroundColor: AppColors.violet,
+        foregroundColor: AppColors.text,
+        elevation: 0,
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          indicatorColor: AppColors.success,
+          indicatorWeight: 3,
+          labelColor: AppColors.text,
+          unselectedLabelColor: AppColors.textHover,
           tabs: const [
             Tab(
               icon: Icon(Icons.shopping_bag_outlined),
