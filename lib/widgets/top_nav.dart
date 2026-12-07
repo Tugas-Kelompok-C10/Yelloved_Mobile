@@ -81,6 +81,7 @@ class CustomTopNav extends StatelessWidget {
                   },
                 ),
                 IconButton(
+                  tooltip: 'Chats',
                   icon: const Icon(Icons.forum_outlined),
                   color: AppColors.text,
                   onPressed: () {
