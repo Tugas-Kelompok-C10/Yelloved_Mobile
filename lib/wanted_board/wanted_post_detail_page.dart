@@ -21,149 +21,147 @@ class WantedPostDetailPage extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: AppColors.paper,
-      body: CustomScrollView(
+      body: ListView(
+        primary: false,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        slivers: [
-          SliverToBoxAdapter(child: CustomTopNav(onLogoTap: onHomeTap)),
-          SliverPadding(
+        padding: EdgeInsets.zero,
+        children: [
+          CustomTopNav(onLogoTap: onHomeTap),
+          Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            sliver: SliverToBoxAdapter(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () => Navigator.maybePop(context),
-                          icon: const Icon(Icons.arrow_back),
-                          label: const Text('Back to board'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.violet,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                          ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => Navigator.maybePop(context),
+                        icon: const Icon(Icons.arrow_back),
+                        label: const Text('Back to board'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.violet,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: AppColors.lightPaper,
-                          borderRadius: BorderRadius.circular(AppSizes.radius),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              post.title,
-                              style: textTheme.headlineMedium?.copyWith(
-                                fontSize: 34,
-                                color: AppColors.violet,
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: AppColors.lightPaper,
+                        borderRadius: BorderRadius.circular(AppSizes.radius),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            post.title,
+                            style: textTheme.headlineMedium?.copyWith(
+                              fontSize: 34,
+                              color: AppColors.violet,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final itemWidth = (constraints.maxWidth - 20) / 2;
+                              return Wrap(
+                                spacing: 20,
+                                runSpacing: 20,
+                                children: [
+                                  SizedBox(
+                                    width: itemWidth,
+                                    child: _DetailMetric(
+                                      label: 'MAX BUDGET',
+                                      value: _formatBudget(post.budget),
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: itemWidth,
+                                    child: _DetailMetric(
+                                      label: 'LOCATION',
+                                      value: post.location.isEmpty
+                                          ? 'Not specified'
+                                          : post.location,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: itemWidth,
+                                    child: _DetailMetric(
+                                      label: 'POSTED',
+                                      value: _postedAge(post.createdAt),
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: itemWidth,
+                                    child: _DetailMetric(
+                                      label: 'CATEGORY',
+                                      value: _categoryLabel(post.category),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 26),
+                          const Divider(color: AppColors.border),
+                          const SizedBox(height: 18),
+                          Text(
+                            'Description',
+                            style: textTheme.headlineSmall?.copyWith(
+                              color: AppColors.violet,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            post.description,
+                            style: textTheme.bodyLarge?.copyWith(height: 1.5),
+                          ),
+                          const SizedBox(height: 26),
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 25,
+                                backgroundColor: AppColors.blue,
+                                foregroundColor: AppColors.violet,
+                                child: Text(
+                                  post.requesterUsername.isEmpty
+                                      ? '?'
+                                      : post.requesterUsername[0].toUpperCase(),
+                                  style: textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 24),
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final itemWidth =
-                                    (constraints.maxWidth - 20) / 2;
-                                return Wrap(
-                                  spacing: 20,
-                                  runSpacing: 20,
-                                  children: [
-                                    SizedBox(
-                                      width: itemWidth,
-                                      child: _DetailMetric(
-                                        label: 'MAX BUDGET',
-                                        value: _formatBudget(post.budget),
-                                      ),
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Posted by',
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: AppColors.gray,
                                     ),
-                                    SizedBox(
-                                      width: itemWidth,
-                                      child: _DetailMetric(
-                                        label: 'LOCATION',
-                                        value: post.location.isEmpty
-                                            ? 'Not specified'
-                                            : post.location,
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: itemWidth,
-                                      child: _DetailMetric(
-                                        label: 'POSTED',
-                                        value: _postedAge(post.createdAt),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: itemWidth,
-                                      child: _DetailMetric(
-                                        label: 'CATEGORY',
-                                        value: _categoryLabel(post.category),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 26),
-                            const Divider(color: AppColors.border),
-                            const SizedBox(height: 18),
-                            Text(
-                              'Description',
-                              style: textTheme.headlineSmall?.copyWith(
-                                color: AppColors.violet,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              post.description,
-                              style: textTheme.bodyLarge?.copyWith(height: 1.5),
-                            ),
-                            const SizedBox(height: 26),
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 25,
-                                  backgroundColor: AppColors.blue,
-                                  foregroundColor: AppColors.violet,
-                                  child: Text(
-                                    post.requesterUsername.isEmpty
-                                        ? '?'
-                                        : post.requesterUsername[0]
-                                              .toUpperCase(),
-                                    style: textTheme.titleLarge?.copyWith(
+                                  ),
+                                  Text(
+                                    '@${post.requesterUsername}',
+                                    style: textTheme.titleMedium?.copyWith(
+                                      color: AppColors.violet,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Posted by',
-                                      style: textTheme.bodyMedium?.copyWith(
-                                        color: AppColors.gray,
-                                      ),
-                                    ),
-                                    Text(
-                                      '@${post.requesterUsername}',
-                                      style: textTheme.titleMedium?.copyWith(
-                                        color: AppColors.violet,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
