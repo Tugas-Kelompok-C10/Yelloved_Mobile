@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 
@@ -216,6 +217,58 @@ void main() {
       expect(calls, 1);
     },
   );
+
+  test(
+    'Token authentication is used for writes without a CSRF cookie',
+    () async {
+      final session = AppSession();
+      addTearDown(session.dispose);
+      session.signIn(token: 'mobile-token', usesTokenAuth: true);
+      final client = MockClient((request) async {
+        expect(request.headers['Authorization'], 'Token mobile-token');
+        expect(request.headers['X-CSRFToken'], isNull);
+        expect(request.headers['Cookie'], isNull);
+        return jsonResponse(postJson(), 201);
+      });
+      addTearDown(client.close);
+      final api = WantedApi(
+        client: client,
+        baseUrl: 'https://example.com',
+        session: session,
+      );
+
+      final post = await api.createWanted(
+        creationToken: 'signed-create-token',
+        title: 'Buku',
+        description: 'For class',
+        budget: '9000',
+      );
+      expect(post.id, postId);
+    },
+  );
+
+  test('Token endpoints expose the small login and logout contract', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path.endsWith('/auth/token/')) {
+        expect(request.headers['X-CSRFToken'], isNull);
+        return jsonResponse({'token': 'returned-token'});
+      }
+      expect(request.url.path.endsWith('/auth/logout/'), isTrue);
+      expect(request.headers['Authorization'], 'Token returned-token');
+      return http.Response('', 204);
+    });
+    addTearDown(client.close);
+    final api = WantedApi(client: client, baseUrl: 'https://example.com');
+
+    expect(
+      await api.obtainToken(username: 'cindy', password: 'secret'),
+      'returned-token',
+    );
+    await api.logoutToken(token: 'returned-token');
+    expect(requests, hasLength(2));
+  });
 
   test('Field validation, permission, missing data, conflicts and quota stay readable', () async {
     for (final code in [400, 403, 404, 409, 429]) {
