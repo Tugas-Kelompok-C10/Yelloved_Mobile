@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:yelloved_mobile/account_profile/account_api.dart';
+import 'package:yelloved_mobile/account_profile/addresses_page.dart';
+import 'package:yelloved_mobile/account_profile/change_password_page.dart';
+import 'package:yelloved_mobile/account_profile/edit_profile_page.dart';
+import 'package:yelloved_mobile/account_profile/payment_methods_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/items/items_page.dart';
 import 'package:yelloved_mobile/transactions/transaction_page.dart';
@@ -18,14 +22,14 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   bool _initialized = false;
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _registering = false;
   bool _loading = false;
   bool _obscurePassword = true;
   String? _error;
   String? _profileName;
-  String? _profileEmail;
+  String? _profileUsername;
 
   bool get _signedIn => _session.isAuthenticated;
 
@@ -40,10 +44,10 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     final profile = _session.profile;
     if (_signedIn && profile != null) {
       _profileName = _readName(profile);
-      _profileEmail = profile['email']?.toString() ?? _emailController.text;
+      _profileUsername = _readUsername(profile);
     } else if (!_signedIn) {
       _profileName = null;
-      _profileEmail = null;
+      _profileUsername = null;
     }
   }
 
@@ -51,7 +55,7 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   void dispose() {
     _api.close();
     _nameController.dispose();
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -66,19 +70,19 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
       if (_registering) {
         await _api.register(
           name: _nameController.text,
-          email: _emailController.text,
+          username: _usernameController.text,
           password: _passwordController.text,
         );
       }
       await _api.login(
-        email: _emailController.text,
+        username: _usernameController.text,
         password: _passwordController.text,
       );
       final profile = await _api.getProfile();
       if (!mounted) return;
       setState(() {
         _profileName = _readName(profile);
-        _profileEmail = profile['email']?.toString() ?? _emailController.text;
+        _profileUsername = _readUsername(profile);
       });
     } on AccountApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -97,65 +101,25 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     final first = profile['first_name']?.toString().trim() ?? '';
     final last = profile['last_name']?.toString().trim() ?? '';
     final combined = '$first $last'.trim();
-    return combined.isEmpty ? _emailController.text.split('@').first : combined;
+    return combined.isEmpty ? _readUsername(profile) : combined;
   }
 
-  Future<void> _editProfile() async {
-    final name = TextEditingController(text: _profileName ?? '');
-    final formKey = GlobalKey<FormState>();
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit profile'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: name,
-            decoration: const InputDecoration(labelText: 'Full name'),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'Nama wajib diisi'
-                : null,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(context, true);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+  String _readUsername(Map<String, dynamic> profile) =>
+      profile['username']?.toString() ?? _usernameController.text;
+
+  Future<void> _openPage(Widget page) async {
+    setState(() => _error = null);
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => page),
     );
-    if (saved == true && mounted) {
-      final parts = name.text.trim().split(RegExp(r'\s+'));
+    final profile = _session.profile;
+    if (mounted && profile != null) {
       setState(() {
-        _loading = true;
-        _error = null;
+        _profileName = _readName(profile);
+        _profileUsername = _readUsername(profile);
       });
-      try {
-        final profile = await _api.updateProfile(
-          firstName: parts.first,
-          lastName: parts.length > 1 ? parts.skip(1).join(' ') : '',
-        );
-        if (mounted) setState(() => _profileName = _readName(profile));
-      } on AccountApiException catch (error) {
-        if (mounted) setState(() => _error = error.message);
-      } catch (error) {
-        if (mounted) {
-          setState(() => _error = 'Tidak dapat terhubung ke server: $error');
-        }
-      } finally {
-        if (mounted) setState(() => _loading = false);
-      }
     }
-    name.dispose();
   }
 
   Future<void> _logout() async {
@@ -163,7 +127,7 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     if (!mounted) return;
     setState(() {
       _profileName = null;
-      _profileEmail = null;
+      _profileUsername = null;
       _passwordController.clear();
       _error = null;
     });
@@ -231,15 +195,14 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
                 const SizedBox(height: 16),
               ],
               TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
+                controller: _usernameController,
                 decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email_outlined),
+                  labelText: 'Username',
+                  prefixIcon: Icon(Icons.person_outline),
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => value == null || !value.contains('@')
-                    ? 'Enter a valid email address'
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter your username'
                     : null,
               ),
               const SizedBox(height: 16),
@@ -313,6 +276,7 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
         .take(2)
         .map((part) => part[0].toUpperCase())
         .join();
+    final photo = _session.profile?['photo']?.toString();
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -330,6 +294,9 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
               children: [
                 CircleAvatar(
                   radius: 38,
+                  foregroundImage: photo == null || photo.isEmpty
+                      ? null
+                      : NetworkImage(photo),
                   child: Text(initials, style: const TextStyle(fontSize: 24)),
                 ),
                 const SizedBox(height: 12),
@@ -339,16 +306,43 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
-                Text(_profileEmail ?? ''),
+                Text('@${_profileUsername ?? ''}'),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
-                  onPressed: _loading ? null : _editProfile,
+                  onPressed: _loading
+                      ? null
+                      : () => _openPage(EditProfilePage(api: _api)),
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Edit profile'),
                 ),
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Account settings',
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        _SettingsTile(
+          icon: Icons.location_on_outlined,
+          title: 'My addresses',
+          subtitle: 'Delivery and meet-up addresses',
+          onTap: () => _openPage(AddressesPage(api: _api)),
+        ),
+        _SettingsTile(
+          icon: Icons.account_balance_wallet_outlined,
+          title: 'Payment methods',
+          subtitle: 'Bank accounts and e-wallets',
+          onTap: () => _openPage(PaymentMethodsPage(api: _api)),
+        ),
+        _SettingsTile(
+          icon: Icons.lock_outline,
+          title: 'Change password',
+          subtitle: 'Keep your account secure',
+          onTap: () => _openPage(ChangePasswordPage(api: _api)),
         ),
         const SizedBox(height: 20),
         Text(
@@ -404,6 +398,31 @@ class _ActivityTile extends StatelessWidget {
         context,
         MaterialPageRoute<void>(builder: (_) => page),
       ),
+    ),
+  );
+}
+
+class _SettingsTile extends StatelessWidget {
+  const _SettingsTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
     ),
   );
 }
