@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -19,11 +20,22 @@ Map<String, Object> _listing(int id, String title, {String photo = ''}) => {
   'image_url': photo,
 };
 
-http.Response _response(List<Map<String, Object>> items) => http.Response.bytes(
-  utf8.encode(jsonEncode(items)),
+http.Response _response(Object data) => http.Response.bytes(
+  utf8.encode(jsonEncode(data)),
   200,
   headers: {'content-type': 'application/json'},
 );
+
+Map<String, Object> _detail(int id, String title) => {
+  ..._listing(id, title),
+  'category': 'electronics',
+  'condition': 'good',
+  'listing_type': 'sale',
+  'status': 'available',
+  'price_display': 'Rp60.000',
+  'location': 'Beji, Depok',
+  'description': 'Lampu baca dengan kabel panjang.',
+};
 
 CatalogueApi _mockApi(MockClient client) {
   final api = CatalogueApi(baseUrl: _baseUrl, client: client);
@@ -41,6 +53,13 @@ Widget _catalogue(CatalogueApi api) {
       home: ItemsPage(api: api),
     ),
   );
+}
+
+void _setViewport(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 }
 
 void main() {
@@ -147,15 +166,135 @@ void main() {
     );
   });
 
+  testWidgets(
+    'opens the tapped item ID and keeps search and filters after back',
+    (tester) async {
+      _setViewport(tester, const Size(390, 844));
+      final requests = <Uri>[];
+      final api = _mockApi(
+        MockClient((request) async {
+          expect(request.method, 'GET');
+          requests.add(request.url);
+          if (request.url.path == '/api/items/') {
+            return _response([
+              _listing(5, 'Lampu meja'),
+              _listing(17, 'Lampu kamar'),
+            ]);
+          }
+          expect(request.url.toString(), '$_baseUrl/api/items/17/');
+          return _response(_detail(17, 'Lampu kamar dari detail'));
+        }),
+      );
+
+      await tester.pumpWidget(_catalogue(api));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'lampu');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kategori'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elektronik'));
+      await tester.pumpAndSettle();
+      expect(requests.last.queryParameters, {
+        'q': 'lampu',
+        'category': 'electronics',
+      });
+
+      final selected = find.text('Lampu kamar');
+      await tester.ensureVisible(selected);
+      await tester.tap(selected);
+      await tester.pumpAndSettle();
+
+      expect(requests.last.path, '/api/items/17/');
+      expect(find.text('Lampu kamar dari detail'), findsOneWidget);
+      expect(find.text('Lampu meja'), findsNothing);
+      expect(find.text('Rp60.000'), findsOneWidget);
+      expect(find.text('Beji, Depok'), findsOneWidget);
+      expect(find.text('Elektronik'), findsOneWidget);
+      expect(find.text('Baik'), findsOneWidget);
+      expect(find.text('Baik · Elektronik · Jual'), findsOneWidget);
+      expect(find.text('Available'), findsOneWidget);
+      expect(find.text('Lampu baca dengan kabel panjang.'), findsOneWidget);
+
+      final requestCount = requests.length;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'lampu',
+      );
+      expect(find.text('Elektronik'), findsOneWidget);
+      expect(selected, findsOneWidget);
+      expect(requests, hasLength(requestCount));
+    },
+  );
+
+  testWidgets('shows loading and handles a 404 after a card is opened', (
+    tester,
+  ) async {
+    _setViewport(tester, const Size(390, 844));
+    final pending = Completer<http.Response>();
+    final api = _mockApi(
+      MockClient((request) async {
+        if (request.url.path == '/api/items/') {
+          return _response([_listing(9, 'Lampu terjual')]);
+        }
+        expect(request.url.path, '/api/items/9/');
+        return pending.future;
+      }),
+    );
+
+    await tester.pumpWidget(_catalogue(api));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Lampu terjual'));
+    await tester.tap(find.text('Lampu terjual'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.bySemanticsLabel('Memuat detail barang'), findsOneWidget);
+
+    pending.complete(http.Response('{"detail": "Not found."}', 404));
+    await tester.pumpAndSettle();
+    expect(find.text('Barang sudah tidak tersedia.'), findsOneWidget);
+    expect(find.text('Coba Lagi'), findsNothing);
+  });
+
+  testWidgets('retries a failed detail request for the same item', (
+    tester,
+  ) async {
+    _setViewport(tester, const Size(390, 844));
+    var attempts = 0;
+    final api = _mockApi(
+      MockClient((request) async {
+        if (request.url.path == '/api/items/') {
+          return _response([_listing(11, 'Lampu kos')]);
+        }
+        expect(request.url.path, '/api/items/11/');
+        attempts++;
+        return attempts == 1
+            ? http.Response('Service unavailable', 503)
+            : _response(_detail(11, 'Lampu kos dari detail'));
+      }),
+    );
+
+    await tester.pumpWidget(_catalogue(api));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Lampu kos'));
+    await tester.tap(find.text('Lampu kos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail barang gagal dimuat.'), findsOneWidget);
+
+    await tester.tap(find.text('Coba Lagi'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.text('Lampu kos dari detail'), findsOneWidget);
+  });
+
   for (final (width, textScale) in [(320.0, 1.6), (390.0, 1.0)]) {
     testWidgets('keeps filters and cards readable at ${width.toInt()} px', (
       tester,
     ) async {
-      tester.view.physicalSize = Size(width, 700);
-      tester.view.devicePixelRatio = 1;
+      _setViewport(tester, Size(width, 700));
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
       const title = 'Buku dan catatan kuliah lengkap untuk mahasiswa';
