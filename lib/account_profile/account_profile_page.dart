@@ -22,14 +22,14 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   bool _initialized = false;
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _registering = false;
   bool _loading = false;
   bool _obscurePassword = true;
   String? _error;
   String? _profileName;
-  String? _profileEmail;
+  String? _profileUsername;
 
   bool get _signedIn => _session.isAuthenticated;
 
@@ -44,10 +44,10 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     final profile = _session.profile;
     if (_signedIn && profile != null) {
       _profileName = _readName(profile);
-      _profileEmail = profile['email']?.toString() ?? _emailController.text;
+      _profileUsername = _readUsername(profile);
     } else if (!_signedIn) {
       _profileName = null;
-      _profileEmail = null;
+      _profileUsername = null;
     }
   }
 
@@ -55,7 +55,7 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   void dispose() {
     _api.close();
     _nameController.dispose();
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -70,19 +70,19 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
       if (_registering) {
         await _api.register(
           name: _nameController.text,
-          email: _emailController.text,
+          username: _usernameController.text,
           password: _passwordController.text,
         );
       }
       await _api.login(
-        email: _emailController.text,
+        username: _usernameController.text,
         password: _passwordController.text,
       );
       final profile = await _api.getProfile();
       if (!mounted) return;
       setState(() {
         _profileName = _readName(profile);
-        _profileEmail = profile['email']?.toString() ?? _emailController.text;
+        _profileUsername = _readUsername(profile);
       });
     } on AccountApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -101,8 +101,11 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     final first = profile['first_name']?.toString().trim() ?? '';
     final last = profile['last_name']?.toString().trim() ?? '';
     final combined = '$first $last'.trim();
-    return combined.isEmpty ? _emailController.text.split('@').first : combined;
+    return combined.isEmpty ? _readUsername(profile) : combined;
   }
+
+  String _readUsername(Map<String, dynamic> profile) =>
+      profile['username']?.toString() ?? _usernameController.text;
 
   Future<void> _openPage(Widget page) async {
     setState(() => _error = null);
@@ -114,7 +117,7 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     if (mounted && profile != null) {
       setState(() {
         _profileName = _readName(profile);
-        _profileEmail = profile['email']?.toString() ?? _profileEmail;
+        _profileUsername = _readUsername(profile);
       });
     }
   }
@@ -124,7 +127,7 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     if (!mounted) return;
     setState(() {
       _profileName = null;
-      _profileEmail = null;
+      _profileUsername = null;
       _passwordController.clear();
       _error = null;
     });
@@ -192,15 +195,14 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
                 const SizedBox(height: 16),
               ],
               TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
+                controller: _usernameController,
                 decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email_outlined),
+                  labelText: 'Username',
+                  prefixIcon: Icon(Icons.person_outline),
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => value == null || !value.contains('@')
-                    ? 'Enter a valid email address'
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter your username'
                     : null,
               ),
               const SizedBox(height: 16),
@@ -304,7 +306,7 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
-                Text(_profileEmail ?? ''),
+                Text('@${_profileUsername ?? ''}'),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: _loading

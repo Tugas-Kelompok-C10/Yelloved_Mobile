@@ -22,7 +22,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
-  late final TextEditingController _email;
+  late final TextEditingController _username;
   late final TextEditingController _phone;
   DateTime? _dateOfBirth;
   String _gender = '';
@@ -35,7 +35,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.initState();
     final profile = widget.api.session.profile ?? const {};
     _name = TextEditingController(text: profile['first_name']?.toString());
-    _email = TextEditingController(text: profile['email']?.toString());
+    _username = TextEditingController(text: profile['username']?.toString());
     _phone = TextEditingController(text: profile['phone_number']?.toString());
     _dateOfBirth = DateTime.tryParse(
       profile['date_of_birth']?.toString() ?? '',
@@ -48,7 +48,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   void dispose() {
     _name.dispose();
-    _email.dispose();
+    _username.dispose();
     _phone.dispose();
     super.dispose();
   }
@@ -106,7 +106,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     try {
       await widget.api.updateProfile(
         name: _name.text,
-        email: _email.text,
+        username: _username.text,
         phoneNumber: _phone.text,
         gender: _gender,
         dateOfBirth: _dateOfBirth,
@@ -167,13 +167,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
               validator: (value) => requiredField(value, 'Nama wajib diisi'),
             ),
             AccountTextField(
-              controller: _email,
-              label: 'Email',
-              icon: Icons.email_outlined,
-              keyboardType: TextInputType.emailAddress,
-              validator: (value) => value == null || !value.contains('@')
-                  ? 'Masukkan email yang valid'
-                  : null,
+              controller: _username,
+              label: 'Username',
+              icon: Icons.person_outline,
+              validator: (value) =>
+                  requiredField(value, 'Username wajib diisi'),
             ),
             AccountTextField(
               controller: _phone,

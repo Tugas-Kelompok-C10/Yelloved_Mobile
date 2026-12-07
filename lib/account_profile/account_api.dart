@@ -47,7 +47,7 @@ class AccountApi {
 
   Future<Map<String, dynamic>> register({
     required String name,
-    required String email,
+    required String username,
     required String password,
   }) async {
     return _send(
@@ -55,17 +55,20 @@ class AccountApi {
       registerPath,
       body: {
         'first_name': name.trim(),
-        'email': email.trim(),
+        'username': username.trim(),
         'password': password,
       },
     );
   }
 
-  Future<void> login({required String email, required String password}) async {
+  Future<void> login({
+    required String username,
+    required String password,
+  }) async {
     final data = await _send(
       'POST',
       loginPath,
-      body: {'email': email.trim(), 'password': password},
+      body: {'username': username.trim(), 'password': password},
     );
     final token = data['token'] ?? data['key'] ?? data['access'];
     if (token is! String || token.isEmpty) {
@@ -121,7 +124,7 @@ class AccountApi {
   /// [phoneNumber] or [gender]; use [clearDateOfBirth] to clear the date.
   Future<Map<String, dynamic>> updateProfile({
     String? name,
-    String? email,
+    String? username,
     String? phoneNumber,
     DateTime? dateOfBirth,
     bool clearDateOfBirth = false,
@@ -129,7 +132,7 @@ class AccountApi {
   }) async {
     final body = <String, dynamic>{
       'first_name': ?name?.trim(),
-      'email': ?email?.trim(),
+      'username': ?username?.trim(),
       'phone_number': ?phoneNumber?.trim(),
       'gender': ?gender,
       if (dateOfBirth != null) 'date_of_birth': formatDate(dateOfBirth),
