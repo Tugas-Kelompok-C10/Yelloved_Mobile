@@ -17,27 +17,27 @@ class AccountApi {
     this.baseUrl = ApiConfig.baseUrl,
   }) : _client = client ?? http.Client();
 
-  static const _mobileRoot = '/account/api/mobile/';
+  static const _accountRoot = '/account/api/';
   static const registerPath = String.fromEnvironment(
     'API_REGISTER_PATH',
-    defaultValue: '${_mobileRoot}register/',
+    defaultValue: '${_accountRoot}register/',
   );
   static const loginPath = String.fromEnvironment(
     'API_LOGIN_PATH',
-    defaultValue: '${_mobileRoot}login/',
+    defaultValue: '${_accountRoot}login/',
   );
   static const profilePath = String.fromEnvironment(
     'API_PROFILE_PATH',
-    defaultValue: '${_mobileRoot}profile/',
+    defaultValue: '${_accountRoot}profile/',
   );
   static const logoutPath = String.fromEnvironment(
     'API_LOGOUT_PATH',
-    defaultValue: '${_mobileRoot}logout/',
+    defaultValue: '${_accountRoot}logout/',
   );
-  static const profilePhotoPath = '${_mobileRoot}profile/photo/';
-  static const addressesPath = '${_mobileRoot}addresses/';
-  static const paymentMethodsPath = '${_mobileRoot}payment-methods/';
-  static const changePasswordPath = '${_mobileRoot}change-password/';
+  static const profilePhotoPath = '${_accountRoot}profile/photo/';
+  static const addressesPath = '${_accountRoot}addresses/';
+  static const paymentMethodsPath = '${_accountRoot}payment-methods/';
+  static const changePasswordPath = '${_accountRoot}change-password/';
 
   final String baseUrl;
   final http.Client _client;
