@@ -124,11 +124,12 @@ Pastikan perangkat telah memiliki:
 
 ### Menjalankan aplikasi mobile dengan backend DRF
 
-Modul Account & Profile memakai endpoint JSON berikut sebagai default:
+Modul Account & Profile memakai route berikut sebagai default:
 
-- `POST /account/api/mobile/register/` dengan `first_name`, `email`, dan `password`.
-- `POST /account/api/mobile/login/` dengan `email` dan `password`; respons DRF mengembalikan `token`.
+- `POST /account/api/mobile/register/` dengan `username`, `password1`, dan `password2`.
+- `POST /account/api/mobile/login/` dengan `username` dan `password`; respons mengembalikan token.
 - `GET` dan `PATCH /account/api/mobile/profile/` memakai `Authorization: Token <token>`.
+- Endpoint profil, foto profil, alamat, metode pembayaran, dan ganti password memakai prefix `/account/api/mobile/`.
 - `POST /account/api/mobile/logout/` menghapus token pada server.
 - Token login disimpan di sesi aplikasi dan dipakai bersama oleh Account & Profile serta Transactions. Sesi hilang saat aplikasi ditutup.
 - Transactions memakai `GET /transactions/api/` dan mengirim token yang sama. Override path dengan `API_TRANSACTIONS_PATH` jika backend memakai URL berbeda.
@@ -152,6 +153,12 @@ Lalu, untuk Android Emulator, jalankan Flutter dari folder mobile dengan alamat 
 
 ```bash
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+```
+
+Untuk Flutter Web di komputer yang sama dengan Django, gunakan alamat backend lokal:
+
+```bash
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
 Path default bisa dioverride jika URL backend berbeda:

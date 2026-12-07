@@ -17,7 +17,7 @@ class AccountApi {
     this.baseUrl = ApiConfig.baseUrl,
   }) : _client = client ?? http.Client();
 
-  static const _accountRoot = '/account/api/';
+  static const _accountRoot = '/account/api/mobile/';
   static const registerPath = String.fromEnvironment(
     'API_REGISTER_PATH',
     defaultValue: '${_accountRoot}register/',
@@ -46,17 +46,17 @@ class AccountApi {
   // ---------------------------------------------------------------- auth
 
   Future<Map<String, dynamic>> register({
-    required String name,
     required String username,
     required String password,
+    required String confirmPassword,
   }) async {
     return _send(
       'POST',
       registerPath,
       body: {
-        'first_name': name.trim(),
         'username': username.trim(),
-        'password': password,
+        'password1': password,
+        'password2': confirmPassword,
       },
     );
   }
@@ -111,6 +111,8 @@ class AccountApi {
         'new_password2': confirmPassword,
       },
     );
+    // Password changes revoke every server-side token, including this one.
+    session.signOut();
   }
 
   // ------------------------------------------------------------- profile
