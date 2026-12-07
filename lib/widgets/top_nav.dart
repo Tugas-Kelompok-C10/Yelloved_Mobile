@@ -9,11 +9,7 @@ class CustomTopNav extends StatelessWidget {
   final VoidCallback? onCartTap;
   final VoidCallback? onSearchTap;
 
-  const CustomTopNav({
-    super.key,
-    this.onCartTap,
-    this.onSearchTap,
-  });
+  const CustomTopNav({super.key, this.onCartTap, this.onSearchTap});
 
   @override
   Widget build(BuildContext context) {
@@ -24,23 +20,27 @@ class CustomTopNav extends StatelessWidget {
         bottom: false,
         child: Row(
           // Karena bagian kiri kosong, kita set rata kanan (end)
-          mainAxisAlignment: MainAxisAlignment.end, 
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Row(
               children: [
                 IconButton(
                   icon: const Icon(CupertinoIcons.search),
                   color: AppColors.text,
-                  onPressed: onSearchTap ?? () {
-                    // Aksi default kalau tidak di-override
-                  },
+                  onPressed:
+                      onSearchTap ??
+                      () {
+                        // Aksi default kalau tidak di-override
+                      },
                 ),
                 IconButton(
                   icon: const Icon(CupertinoIcons.cart),
                   color: AppColors.text,
-                  onPressed: onCartTap ?? () {
-                    // Aksi default
-                  },
+                  onPressed:
+                      onCartTap ??
+                      () {
+                        // Aksi default
+                      },
                 ),
                 IconButton(
                   icon: const Icon(CupertinoIcons.time),
@@ -55,6 +55,7 @@ class CustomTopNav extends StatelessWidget {
                   },
                 ),
                 IconButton(
+                  tooltip: 'Chats',
                   icon: const Icon(Icons.forum_outlined),
                   color: AppColors.text,
                   onPressed: () {
