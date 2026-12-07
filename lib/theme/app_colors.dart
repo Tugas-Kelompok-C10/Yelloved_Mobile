@@ -8,6 +8,7 @@ class AppColors {
   static const error = Color(0xFFE03232);
   static const lightPaper = Color(0xFFFEFDF9);
   static const paper = Color(0xFFFDFCF5);
+  static const lightYellow = Color(0xFFFFFBE8);
   // Cream text for violet surfaces. Use violet for text on paper.
   static const text = Color(0xFFF2EEBF);
   static const textHover = Color(0xFFDAD6AC);

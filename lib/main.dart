@@ -1,24 +1,50 @@
+
 import 'package:flutter/material.dart';
-import 'theme/app_theme.dart';
-import 'account_profile/account_profile_page.dart';
+
+import 'account_profile/login_page.dart';
 import 'core/app_session.dart';
-import 'menu.dart';
 
 void main() {
-  runApp(AppSessionScope(session: AppSession(), child: const MyApp()));
+  runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final AppSession _session;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = AppSession();
+  }
+
+  @override
+  void dispose() {
+    _session.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Yelloved',
-      theme: AppTheme.light,
-      routes: {'/account': (_) => const AccountProfilePage()},
-      home: const MyHomePage(title: 'Yelloved'),
+    return AppSessionScope(
+      session: _session,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'Yelloved',
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.green,
+          ),
+          useMaterial3: true,
+        ),
+        home: const LoginPage(),
+      ),
     );
   }
 }

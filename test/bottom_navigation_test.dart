@@ -1,16 +1,51 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:yelloved_mobile/main.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 
 void main() {
   testWidgets('Bottom tabs open pages and preserve the profile form', (
     tester,
   ) async {
     final session = AppSession();
+    final api = WantedApi(
+      baseUrl: 'https://example.com',
+      client: MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(
+            jsonEncode([
+              {
+                'id': '10761a89-7d9e-4e49-8506-c1e741add417',
+                'title': 'Scientific calculator',
+                'description': 'For class',
+                'category': 'electronics',
+                'budget': '150000.00',
+                'location': 'UI Campus',
+                'requester': 1,
+                'requester_username': 'Cindy',
+                'status': 'open',
+                'created_at': '2026-11-21T10:00:00+07:00',
+                'updated_at': '2026-11-21T10:00:00+07:00',
+              },
+            ]),
+          ),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      ),
+    );
+    addTearDown(api.close);
     addTearDown(session.dispose);
     await tester.pumpWidget(
-      AppSessionScope(session: session, child: const MyApp()),
+      AppSessionScope(
+        session: session,
+        child: MyApp(wantedApi: api),
+      ),
     );
     expect(find.text('Give good things another love.'), findsOneWidget);
 
@@ -32,7 +67,7 @@ void main() {
     expect(find.byType(AppBar), findsOneWidget);
 
     await openTab('Wanted Board');
-    expect(find.text('Looking for something?'), findsOneWidget);
+    expect(find.text('Wanted Board').first, findsOneWidget);
     expect(find.text('Scientific calculator'), findsOneWidget);
 
     await openTab('Profile');

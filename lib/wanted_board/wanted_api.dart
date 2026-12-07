@@ -1,22 +1,24 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:yelloved_mobile/core/api_config.dart';
+import 'package:yelloved_mobile/core/app_session.dart';
 
 import 'wanted_post.dart';
 
 /// No request runs until a method is called. This class is not wired to a page.
-/// Wanted uses Django sessions, not the Bearer/Token auth in AccountApi.
-/// Native: supply the sessionId from login through setSession().
-/// Web: inject a shared BrowserClient with withCredentials = true. The browser
-/// manages cookies; cross-origin access still needs backend CORS/CSRF setup.
+/// Public reads work without credentials. Authenticated writes can use the
+/// shared TokenAuthentication session; the older session + CSRF path remains
+/// available for browser flows.
 class WantedApi {
   WantedApi({
     http.Client? client,
     String baseUrl = ApiConfig.baseUrl,
     this.timeout = const Duration(seconds: 15),
+    this.session,
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null,
        _baseUri = Uri.parse(baseUrl);
@@ -26,6 +28,7 @@ class WantedApi {
   final bool _ownsClient;
   final Uri _baseUri;
   final Duration timeout;
+  final AppSession? session;
   String? _sessionId;
   String? _csrfToken;
   String? _csrfCookie;
@@ -122,6 +125,76 @@ class WantedApi {
     return WantedPost.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Sends a photo offer for a wanted post through the matching endpoint.
+  Future<String> sendPhotoOffer({
+    required String wantedId,
+    required String submissionId,
+    required String imageName,
+    required Uint8List imageBytes,
+    required String price,
+    required String description,
+  }) async {
+    final authorization = session?.authorizationHeader;
+    if (authorization == null) {
+      throw const WantedApiException(
+        'Login and reload your profile before sending an offer.',
+      );
+    }
+
+    final uri = _baseUri.resolve(
+      '/item-matching/api/wanted/${Uri.encodeComponent(wantedId)}/send-offer/',
+    );
+    final request = http.MultipartRequest('POST', uri)
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = authorization
+      ..fields['submission_id'] = submissionId
+      ..fields['price'] = price
+      ..fields['description'] = description
+      ..files.add(
+        http.MultipartFile.fromBytes('image', imageBytes, filename: imageName),
+      );
+    if (!kIsWeb) {
+      final cookies = [
+        if (_sessionId != null) 'sessionid=$_sessionId',
+        if (_csrfCookie != null) 'csrftoken=$_csrfCookie',
+      ];
+      if (cookies.isNotEmpty) request.headers['Cookie'] = cookies.join('; ');
+    }
+
+    late http.Response response;
+    try {
+      final streamed = await _client.send(request).timeout(timeout);
+      response = await http.Response.fromStream(streamed).timeout(timeout);
+    } on TimeoutException {
+      throw const WantedApiException(
+        'Offer request timed out. Retry this form.',
+      );
+    } on http.ClientException {
+      throw const WantedApiException('Tidak dapat terhubung ke server.');
+    }
+
+    dynamic data;
+    try {
+      data = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw WantedApiException(
+        'Server tidak mengirim JSON.',
+        statusCode: response.statusCode,
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw WantedApiException(
+        _errorMessage(data, response.statusCode),
+        statusCode: response.statusCode,
+        errors: data,
+        retryAfter: int.tryParse(response.headers['retry-after'] ?? ''),
+      );
+    }
+    return data is Map && data['message'] is String
+        ? data['message'] as String
+        : 'Offer sent successfully.';
+  }
+
   /// PATCH: only send fields that changed. Use the latest post.updatedAt.
   Future<WantedPost> updateWanted(
     String id, {
@@ -194,6 +267,33 @@ class WantedApi {
     return WantedPost.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Exchange Django credentials for a token used by subsequent writes.
+  Future<String> obtainToken({
+    required String username,
+    required String password,
+  }) async {
+    final data = await _request(
+      'POST',
+      '${_path}auth/token/',
+      body: {'username': username, 'password': password},
+      skipCsrf: true,
+    );
+    final token = data is Map ? data['token'] : null;
+    if (token is! String || token.isEmpty) {
+      throw const WantedApiException('Login response tidak berisi token.');
+    }
+    return token;
+  }
+
+  Future<void> logoutToken({required String token}) async {
+    await _request(
+      'POST',
+      '${_path}auth/logout/',
+      skipCsrf: true,
+      authorization: 'Token $token',
+    );
+  }
+
   // An injected client may be shared with login/other modules: caller closes it.
   void close() {
     if (_ownsClient) _client.close();
@@ -222,10 +322,15 @@ class WantedApi {
     String path, {
     Map<String, String>? query,
     Map<String, dynamic>? body,
+    bool skipCsrf = false,
+    String? authorization,
   }) async {
     final uri = _baseUri.resolve(path).replace(queryParameters: query);
     final request = http.Request(method, uri);
     request.headers['Accept'] = 'application/json';
+    final authHeader = authorization ?? session?.authorizationHeader;
+    final usesTokenAuth = authHeader?.startsWith('Token ') ?? false;
+    if (authHeader != null) request.headers['Authorization'] = authHeader;
     if (!kIsWeb) {
       final cookies = [
         if (_sessionId != null) 'sessionid=$_sessionId',
@@ -233,7 +338,7 @@ class WantedApi {
       ];
       if (cookies.isNotEmpty) request.headers['Cookie'] = cookies.join('; ');
     }
-    if (method != 'GET' && method != 'HEAD') {
+    if (method != 'GET' && method != 'HEAD' && !skipCsrf && !usesTokenAuth) {
       if (_csrfToken == null) {
         throw const WantedApiException(
           'Login lalu ambil create-options untuk token CSRF.',
