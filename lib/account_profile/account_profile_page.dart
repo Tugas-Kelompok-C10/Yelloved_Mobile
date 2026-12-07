@@ -21,9 +21,9 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   late AppSession _session;
   bool _initialized = false;
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   bool _registering = false;
   bool _loading = false;
   bool _obscurePassword = true;
@@ -54,9 +54,9 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   @override
   void dispose() {
     _api.close();
-    _nameController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -69,9 +69,9 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     try {
       if (_registering) {
         await _api.register(
-          name: _nameController.text,
           username: _usernameController.text,
           password: _passwordController.text,
+          confirmPassword: _confirmPasswordController.text,
         );
       }
       await _api.login(
@@ -179,21 +179,6 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              if (_registering) ...[
-                TextFormField(
-                  controller: _nameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Full name',
-                    prefixIcon: Icon(Icons.person_outline),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Enter your name'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-              ],
               TextFormField(
                 controller: _usernameController,
                 decoration: const InputDecoration(
@@ -230,6 +215,21 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
                     ? 'Use at least 8 characters'
                     : null,
               ),
+              if (_registering) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _confirmPasswordController,
+                  obscureText: _obscurePassword,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm password',
+                    prefixIcon: Icon(Icons.lock_outline),
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => value != _passwordController.text
+                      ? 'Passwords do not match'
+                      : null,
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(

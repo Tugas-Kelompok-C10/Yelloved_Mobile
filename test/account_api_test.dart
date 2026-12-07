@@ -36,25 +36,25 @@ void main() {
     );
   }
 
-  test('login stores the DRF token and sends it as "Token <key>"', () async {
+  test('login uses username and stores the DRF token', () async {
     final session = AppSession();
     final api = apiFor(session, (request) {
       if (request.url.path.endsWith('/login/')) {
         return json({'token': 'k1', 'user': {}});
       }
-      return json({'id': 1, 'name': 'Adib', 'email': 'a@ui.ac.id'});
+      return json({'id': 1, 'name': 'Adib', 'username': 'adib'});
     });
 
-    await api.login(email: ' a@ui.ac.id ', password: 'secret123');
+    await api.login(username: ' adib ', password: 'secret123');
     final profile = await api.getProfile();
 
     expect(jsonDecode(requests.first.body), {
-      'email': 'a@ui.ac.id',
+      'username': 'adib',
       'password': 'secret123',
     });
     expect(requests.last.headers['Authorization'], 'Token k1');
     expect(profile['name'], 'Adib');
-    expect(session.profile?['email'], 'a@ui.ac.id');
+    expect(session.profile?['username'], 'adib');
   });
 
   test('updateProfile PATCHes only given fields with ISO date', () async {
@@ -62,6 +62,7 @@ void main() {
 
     await api.updateProfile(
       name: ' Adib Islami ',
+      username: ' adib ',
       phoneNumber: '0812',
       dateOfBirth: DateTime(2004, 3, 7),
     );
@@ -71,6 +72,7 @@ void main() {
     expect(request.url.path, '/account/api/mobile/profile/');
     expect(jsonDecode(request.body), {
       'first_name': 'Adib Islami',
+      'username': 'adib',
       'phone_number': '0812',
       'date_of_birth': '2004-03-07',
     });
@@ -82,7 +84,7 @@ void main() {
     expect(jsonDecode(requests.single.body), {'date_of_birth': null});
   });
 
-  test('address CRUD hits the mobile endpoints', () async {
+  test('address CRUD hits the account endpoints', () async {
     final address = {
       'id': 4,
       'label': 'Kos',
