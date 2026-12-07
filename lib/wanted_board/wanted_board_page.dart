@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_offer_form.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 class WantedBoardPage extends StatefulWidget {
-  const WantedBoardPage({super.key, this.api});
+  const WantedBoardPage({super.key, this.api, this.onHomeTap});
 
   final WantedApi? api;
+  final VoidCallback? onHomeTap;
 
   @override
   State<WantedBoardPage> createState() => _WantedBoardPageState();
@@ -21,6 +26,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   String _search = '';
   String _category = '';
   String _sort = '';
+  bool _checkingCreateAccess = false;
 
   static const _categories = <({String label, String value})>[
     (label: 'All items', value: ''),
@@ -37,7 +43,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_api != null) return;
-    _api = widget.api ?? WantedApi();
+    _api = widget.api ?? WantedApi(session: AppSessionScope.of(context));
     _postsFuture = _loadPosts();
   }
 
@@ -87,13 +93,128 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     });
   }
 
+  Future<void> _showCreateForm() async {
+    if (_checkingCreateAccess) return;
+    final session = AppSessionScope.of(context);
+    if (!session.isAuthenticated) {
+      await _showLoginRequired(action: 'membuat wanted post');
+      return;
+    }
+
+    setState(() => _checkingCreateAccess = true);
+    try {
+      // Only show the form after the API confirms this user can create posts.
+      final options = await _api!.fetchCreateOptions();
+      if (!mounted) return;
+      final created = await showModalBottomSheet<WantedPost>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.lightYellow,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (context) => _WantedPostForm(api: _api!, options: options),
+      );
+      if (created != null && mounted) {
+        setState(() => _postsFuture = _loadPosts());
+        _showInfo('Wanted post created!');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      if (error is WantedApiException &&
+          (error.statusCode == 401 || error.statusCode == 403)) {
+        session.signOut();
+        await _showLoginRequired(action: 'membuat wanted post');
+      } else {
+        _showInfo('Could not prepare the post form: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _checkingCreateAccess = false);
+    }
+  }
+
+  Future<void> _showLoginRequired({required String action}) async {
+    final shouldLogin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.lightYellow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Login required'),
+        content: Text('Kamu harus login dulu untuk $action.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Nanti'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Login'),
+          ),
+        ],
+      ),
+    );
+    if (shouldLogin == true && mounted) {
+      await Navigator.pushNamed<void>(context, '/account');
+    }
+  }
+
+  Future<void> _openPostDetail(
+    WantedPost post, {
+    required BuildContext feedbackContext,
+  }) async {
+    await Navigator.push<void>(
+      feedbackContext,
+      MaterialPageRoute<void>(
+        builder: (detailContext) => WantedPostDetailPage(
+          post: post,
+          onHomeTap: widget.onHomeTap,
+          onOffer: () => _showOfferForm(post, feedbackContext: detailContext),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showOfferForm(
+    WantedPost post, {
+    required BuildContext feedbackContext,
+  }) async {
+    final session = AppSessionScope.of(context);
+    if (!session.isAuthenticated) {
+      await _showLoginRequired(action: 'mengirim offer');
+      return;
+    }
+    final message = await showModalBottomSheet<String>(
+      context: feedbackContext,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.lightYellow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => WantedOfferForm(
+        post: post,
+        api: _api!,
+        onLoginRequired: () async {
+          if (!mounted) return;
+          session.signOut();
+          await _showLoginRequired(action: 'mengirim offer');
+        },
+      ),
+    );
+    if (message != null && mounted && feedbackContext.mounted) {
+      ScaffoldMessenger.of(feedbackContext)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: Column(
         children: [
-          const CustomTopNav(),
+          CustomTopNav(onLogoTap: widget.onHomeTap),
           Expanded(
             child: FutureBuilder<List<WantedPost>>(
               future: _postsFuture,
@@ -125,20 +246,56 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
       children: [
-        Text('Wanted Board', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 4),
-        Text(
-          "Can't find what you're looking for? Pin it on the board!",
-          style: Theme.of(context).textTheme.bodyMedium,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                'Wanted Board',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
         SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () =>
-                _showInfo('Create a wanted post from the web for now.'),
-            icon: const Icon(Icons.push_pin_outlined),
-            label: const Text('Pin yours'),
+          height: 62,
+          child: Row(
+            children: [
+              Expanded(
+                child: Center(
+                  child: Text(
+                    "Can't find what you're looking for? Pin it on the board!",
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      height: 1.25,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 62,
+                height: 62,
+                child: FilledButton(
+                  onPressed: _checkingCreateAccess ? null : _showCreateForm,
+                  style: FilledButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: _checkingCreateAccess
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.push_pin_outlined, size: 27),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -219,13 +376,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
           ),
         ),
         const SizedBox(height: 16),
-        if (posts.isEmpty)
-          const SizedBox(
-            height: 220,
-            child: Center(child: Text('No wanted posts found.')),
-          )
-        else
-          _buildBoard(posts),
+        _buildBoard(posts),
         const SizedBox(height: 20),
       ],
     );
@@ -233,41 +384,56 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
 
   Widget _buildBoard(List<WantedPost> posts) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: AppColors.boardWood,
+        color: AppColors.boardWoodDark,
         borderRadius: BorderRadius.circular(AppSizes.radius),
-        border: Border.all(color: AppColors.boardWoodDark, width: 3),
       ),
-      child: CustomPaint(
-        painter: const _BoardTexturePainter(),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              GridView.builder(
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: AppColors.boardWood,
+          borderRadius: BorderRadius.circular(AppSizes.radius - 3),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: AppColors.boardCorkLight,
+            borderRadius: BorderRadius.circular(AppSizes.radius - 6),
+          ),
+          child: CustomPaint(
+            painter: const _BoardTexturePainter(),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: posts.length,
+                itemCount: (posts.isEmpty ? 1 : posts.length) + 1,
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 18,
+                  mainAxisSpacing: 32,
                   childAspectRatio: .68,
                 ),
-                itemBuilder: (context, index) => _WantedCard(
-                  post: posts[index],
-                  noteIndex: index,
-                  onOffer: () =>
-                      _showInfo('Offer flow will be connected next.'),
-                ),
+                itemBuilder: (context, index) =>
+                    index == (posts.isEmpty ? 1 : posts.length)
+                    ? _PinInvitation(onTap: _showCreateForm)
+                    : posts.isEmpty
+                    ? const _EmptyBoardNote()
+                    : _WantedCard(
+                        post: posts[index],
+                        noteIndex: index,
+                        onTap: () => _openPostDetail(
+                          posts[index],
+                          feedbackContext: context,
+                        ),
+                        onOffer: () => _showOfferForm(
+                          posts[index],
+                          feedbackContext: context,
+                        ),
+                      ),
               ),
-              const SizedBox(height: 18),
-              _PinInvitation(
-                onTap: () =>
-                    _showInfo('Create a wanted post from the web for now.'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -281,6 +447,25 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   }
 }
 
+class _EmptyBoardNote extends StatelessWidget {
+  const _EmptyBoardNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          'No wanted posts yet.\nBe the first to pin one!',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: AppColors.violet.withValues(alpha: .72)),
+        ),
+      ),
+    );
+  }
+}
+
 class _PinInvitation extends StatelessWidget {
   const _PinInvitation({required this.onTap});
 
@@ -288,147 +473,484 @@ class _PinInvitation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 116,
-      child: OutlinedButton.icon(
+    return CustomPaint(
+      painter: const _DashedPinBorder(),
+      child: OutlinedButton(
         onPressed: onTap,
-        icon: const Icon(Icons.push_pin_outlined),
-        label: const Text('Pin yours here'),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.violet,
-          backgroundColor: AppColors.boardCorkLight.withValues(alpha: .32),
-          side: const BorderSide(color: AppColors.violet),
+          backgroundColor: Colors.white.withValues(alpha: .16),
+          side: BorderSide.none,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSizes.radius),
+            borderRadius: BorderRadius.circular(20),
           ),
           textStyle: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.push_pin_outlined,
+              size: 27,
+              color: AppColors.violet.withValues(alpha: .8),
+            ),
+            const SizedBox(height: 8),
+            const Text('Pin yours here', textAlign: TextAlign.center),
+          ],
         ),
       ),
     );
   }
 }
 
-class _WantedCard extends StatelessWidget {
+class _DashedPinBorder extends CustomPainter {
+  const _DashedPinBorder();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(rect.deflate(1), const Radius.circular(20)),
+      );
+    final paint = Paint()
+      ..color = AppColors.violet.withValues(alpha: .86)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + 8).clamp(0.0, metric.length).toDouble();
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance = end + 6;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedPinBorder oldDelegate) => false;
+}
+
+class _WantedPostForm extends StatefulWidget {
+  const _WantedPostForm({required this.api, required this.options});
+
+  final WantedApi api;
+  final WantedCreateOptions options;
+
+  @override
+  State<_WantedPostForm> createState() => _WantedPostFormState();
+}
+
+class _WantedPostFormState extends State<_WantedPostForm> {
+  static const _fallbackCategories = <WantedCategory>[
+    WantedCategory(value: 'fashion', label: 'Fashion'),
+    WantedCategory(value: 'books', label: 'Books & Study'),
+    WantedCategory(value: 'electronics', label: 'Electronics'),
+    WantedCategory(value: 'home', label: 'Home & Living'),
+    WantedCategory(value: 'skincare', label: 'Skincare'),
+    WantedCategory(value: 'kitchen_houseware', label: 'Kitchen & Houseware'),
+    WantedCategory(value: 'other', label: 'Other'),
+  ];
+
+  final _formKey = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _budget = TextEditingController();
+  final _location = TextEditingController();
+  String _category = 'other';
+  String? _creationToken;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    _budget.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _submitting = true);
+    try {
+      _creationToken ??= widget.options.creationToken;
+      final post = await widget.api.createWanted(
+        creationToken: _creationToken!,
+        title: _title.text.trim(),
+        description: _description.text.trim(),
+        budget: _budget.text.trim(),
+        category: _category,
+        location: _location.text.trim(),
+      );
+      if (mounted) Navigator.pop(context, post);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Create a wanted post',
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Add clear details so others can find what you need.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _formField(
+                  _title,
+                  'Item you are looking for *',
+                  requiredField: true,
+                  maxLength: 50,
+                  hintText: 'Example: Study desk lamp',
+                ),
+                _formField(
+                  _description,
+                  'What do you need? *',
+                  maxLines: 3,
+                  requiredField: true,
+                  maxLength: 500,
+                  hintText:
+                      'Describe the item, specifications, or details you need.',
+                ),
+                Builder(
+                  builder: (context) {
+                    final categories = widget.options.categories.isNotEmpty
+                        ? widget.options.categories
+                        : _fallbackCategories;
+                    final selected =
+                        categories.any((item) => item.value == _category)
+                        ? _category
+                        : 'other';
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          DropdownButtonFormField<String>(
+                            initialValue: selected,
+                            decoration: const InputDecoration(
+                              labelText: 'Category *',
+                            ),
+                            items: categories
+                                .map(
+                                  (category) => DropdownMenuItem(
+                                    value: category.value,
+                                    child: Text(category.label),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _category = value);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                _formField(
+                  _budget,
+                  'Maximum budget *',
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: false,
+                  ),
+                  requiredField: true,
+                  numericOnly: true,
+                  maxLength: 12,
+                  hintText: 'Rp 150000',
+                ),
+                _formField(
+                  _location,
+                  'Your location',
+                  maxLength: 120,
+                  hintText: 'Example: Kukusan or UI Campus',
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Prefilled from your profile address when available. You can edit it for this request.',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.gray),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _submitting ? null : _submit,
+                      child: _submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Save'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _formField(
+    TextEditingController controller,
+    String label, {
+    int maxLines = 1,
+    bool requiredField = false,
+    TextInputType? keyboardType,
+    bool numericOnly = false,
+    int? maxLength,
+    String? hintText,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: TextFormField(
+        controller: controller,
+        maxLines: maxLines,
+        keyboardType: keyboardType,
+        maxLength: maxLength,
+        inputFormatters: numericOnly
+            ? [FilteringTextInputFormatter.digitsOnly]
+            : null,
+        decoration: InputDecoration(labelText: label, hintText: hintText),
+        validator: (value) {
+          final text = value?.trim() ?? '';
+          if (requiredField && text.isEmpty) return 'This field is required.';
+          if (numericOnly) {
+            if (!RegExp(r'^\d+$').hasMatch(text)) {
+              return 'Enter numbers only.';
+            }
+            if (text.length > 12) return 'Maximum is 12 digits.';
+            final amount = int.tryParse(text);
+            if (amount == null || amount <= 0) {
+              return 'Enter a budget greater than Rp0.';
+            }
+          }
+          return null;
+        },
+      ),
+    );
+  }
+}
+
+class _WantedCard extends StatefulWidget {
   const _WantedCard({
     required this.post,
     required this.noteIndex,
+    required this.onTap,
     required this.onOffer,
   });
 
   final WantedPost post;
   final int noteIndex;
+  final VoidCallback onTap;
   final VoidCallback onOffer;
 
   @override
+  State<_WantedCard> createState() => _WantedCardState();
+}
+
+class _WantedCardState extends State<_WantedCard> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final noteColor = noteIndex.isEven ? AppColors.text : AppColors.lightBlue;
+    final noteColor = widget.noteIndex.isEven
+        ? AppColors.text
+        : AppColors.lightBlue;
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
-          decoration: BoxDecoration(
-            color: noteColor,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x33000000),
-                blurRadius: 4,
-                offset: Offset(1, 3),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  post.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.violet,
-                  ),
-                ),
-              ),
-              Text(
-                'MAX BUDGET',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontSize: 10,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.violet,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _formatBudget(post.budget),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.violet,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Row(
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            onTap: widget.onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              transform: Matrix4.identity()
+                ..translateByDouble(0.0, _hovered ? -5.0 : 0.0, 0.0, 1.0),
+              transformAlignment: Alignment.center,
+              child: Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  const Icon(Icons.location_on_outlined, size: 15),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    child: Text(
-                      post.location.isEmpty
-                          ? 'Location not set'
-                          : post.location,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
+                  Container(
+                    width: double.infinity,
+                    height: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(12, 28, 12, 14),
+                    decoration: BoxDecoration(
+                      color: noteColor,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x33000000),
+                          blurRadius: 4,
+                          offset: Offset(1, 3),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.post.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.violet,
+                                ),
+                          ),
+                        ),
+                        Text(
+                          'MAX BUDGET',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                fontSize: 10,
+                                letterSpacing: 1.2,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.violet,
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _formatBudget(widget.post.budget),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.violet,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_outlined, size: 15),
+                            const SizedBox(width: 2),
+                            Expanded(
+                              child: Text(
+                                widget.post.location.isEmpty
+                                    ? 'Location not set'
+                                    : widget.post.location,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: widget.onOffer,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.violet,
+                              foregroundColor: AppColors.text,
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              textStyle: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            child: const Text('I have it!'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  if (widget.noteIndex.isEven)
+                    const Positioned(
+                      top: -11,
+                      left: 0,
+                      right: 0,
+                      child: Center(child: _BoardPin(color: AppColors.error)),
+                    )
+                  else
+                    Positioned(
+                      top: -10,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: _BoardTape(
+                          color:
+                              (widget.noteIndex % 4 == 1
+                                      ? AppColors.blue
+                                      : AppColors.text)
+                                  .withValues(alpha: .88),
+                        ),
+                      ),
+                    ),
                 ],
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: onOffer,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.violet,
-                    foregroundColor: AppColors.text,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    textStyle: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  child: const Text('I have it!'),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (noteIndex.isEven)
-          const Positioned(
-            top: -11,
-            left: 0,
-            right: 0,
-            child: Center(child: _BoardPin()),
-          )
-        else
-          Positioned(
-            top: -10,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: _BoardTape(
-                color: (noteIndex % 4 == 1 ? AppColors.blue : AppColors.text)
-                    .withValues(alpha: .85),
               ),
             ),
           ),
+        ),
       ],
     );
   }
@@ -445,15 +967,17 @@ class _WantedCard extends StatelessWidget {
 }
 
 class _BoardPin extends StatelessWidget {
-  const _BoardPin();
+  const _BoardPin({required this.color});
+
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 23,
-      height: 23,
-      decoration: const BoxDecoration(
-        color: AppColors.error,
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: color,
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
@@ -466,8 +990,8 @@ class _BoardPin extends StatelessWidget {
       child: Align(
         alignment: const Alignment(-.35, -.35),
         child: Container(
-          width: 5,
-          height: 5,
+          width: 4,
+          height: 4,
           decoration: const BoxDecoration(
             color: AppColors.lightPaper,
             shape: BoxShape.circle,
@@ -485,7 +1009,24 @@ class _BoardTape extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 58, height: 22, color: color);
+    return Transform.rotate(
+      angle: -.035,
+      child: Container(
+        width: 58,
+        height: 22,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(3),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x22000000),
+              blurRadius: 2,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -494,48 +1035,31 @@ class _BoardTexturePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final background = Paint()..color = AppColors.boardWood;
+    final background = Paint()..color = AppColors.boardCork;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)),
       background,
     );
 
-    final corkRect = Rect.fromLTWH(8, 8, size.width - 16, size.height - 16);
-    final cork = Paint()..color = AppColors.boardCork;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(corkRect, const Radius.circular(10)),
-      cork,
-    );
-
-    final woodGrain = Paint()
-      ..color = AppColors.boardWoodDark.withValues(alpha: .28)
-      ..strokeWidth = 2;
-    for (var x = 4.0; x < size.width; x += 18) {
-      canvas.drawLine(Offset(x, 0), Offset(x, 8), woodGrain);
-      canvas.drawLine(
-        Offset(x, size.height - 8),
-        Offset(x, size.height),
-        woodGrain,
-      );
-    }
-
-    final grain = Paint()
-      ..color = AppColors.boardGrain.withValues(alpha: .55)
-      ..strokeWidth = 1.2;
-    for (var y = corkRect.top + 8; y < corkRect.bottom; y += 18) {
-      for (var x = corkRect.left + 8; x < corkRect.right; x += 22) {
-        canvas.drawCircle(Offset(x + (y % 10), y), 1.2, grain);
+    var row = 0;
+    for (var y = 7.0; y < size.height - 5; y += 14) {
+      var column = 0;
+      final offset = row.isEven ? 0.0 : 7.0;
+      for (var x = 7.0 + offset; x < size.width - 5; x += 14) {
+        final isLightDot = (row % 3 == 1 && column % 4 == 2);
+        final color = isLightDot
+            ? const Color(0xFFE8C68F)
+            : const Color(0xFF8F6C4A);
+        final radius = isLightDot ? 1.15 : 1.35;
+        canvas.drawCircle(
+          Offset(x, y),
+          radius,
+          Paint()..color = color.withValues(alpha: isLightDot ? .58 : .56),
+        );
+        column++;
       }
+      row++;
     }
-
-    final innerBorder = Paint()
-      ..color = AppColors.boardWoodDark.withValues(alpha: .45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(corkRect, const Radius.circular(12)),
-      innerBorder,
-    );
   }
 
   @override

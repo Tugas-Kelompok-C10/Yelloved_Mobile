@@ -40,7 +40,10 @@ class _MyHomePageState extends State<MyHomePage> {
         children: [
           _buildHome(),
           const ItemsPage(),
-          WantedBoardPage(api: widget.wantedApi),
+          WantedBoardPage(
+            api: widget.wantedApi,
+            onHomeTap: () => _selectTab(0),
+          ),
           const AccountProfilePage(),
         ],
       ),
@@ -104,7 +107,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
     return Column(
       children: [
-        const CustomTopNav(),
+        CustomTopNav(onLogoTap: () => _selectTab(0)),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
@@ -122,6 +123,76 @@ class WantedApi {
       },
     );
     return WantedPost.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Sends a photo offer for a wanted post through the matching endpoint.
+  Future<String> sendPhotoOffer({
+    required String wantedId,
+    required String submissionId,
+    required String imageName,
+    required Uint8List imageBytes,
+    required String price,
+    required String description,
+  }) async {
+    final authorization = session?.authorizationHeader;
+    if (authorization == null) {
+      throw const WantedApiException(
+        'Login and reload your profile before sending an offer.',
+      );
+    }
+
+    final uri = _baseUri.resolve(
+      '/item-matching/api/wanted/${Uri.encodeComponent(wantedId)}/send-offer/',
+    );
+    final request = http.MultipartRequest('POST', uri)
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = authorization
+      ..fields['submission_id'] = submissionId
+      ..fields['price'] = price
+      ..fields['description'] = description
+      ..files.add(
+        http.MultipartFile.fromBytes('image', imageBytes, filename: imageName),
+      );
+    if (!kIsWeb) {
+      final cookies = [
+        if (_sessionId != null) 'sessionid=$_sessionId',
+        if (_csrfCookie != null) 'csrftoken=$_csrfCookie',
+      ];
+      if (cookies.isNotEmpty) request.headers['Cookie'] = cookies.join('; ');
+    }
+
+    late http.Response response;
+    try {
+      final streamed = await _client.send(request).timeout(timeout);
+      response = await http.Response.fromStream(streamed).timeout(timeout);
+    } on TimeoutException {
+      throw const WantedApiException(
+        'Offer request timed out. Retry this form.',
+      );
+    } on http.ClientException {
+      throw const WantedApiException('Tidak dapat terhubung ke server.');
+    }
+
+    dynamic data;
+    try {
+      data = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw WantedApiException(
+        'Server tidak mengirim JSON.',
+        statusCode: response.statusCode,
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw WantedApiException(
+        _errorMessage(data, response.statusCode),
+        statusCode: response.statusCode,
+        errors: data,
+        retryAfter: int.tryParse(response.headers['retry-after'] ?? ''),
+      );
+    }
+    return data is Map && data['message'] is String
+        ? data['message'] as String
+        : 'Offer sent successfully.';
   }
 
   /// PATCH: only send fields that changed. Use the latest post.updatedAt.
