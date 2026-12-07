@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
@@ -230,7 +232,15 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                 }
                 return RefreshIndicator(
                   onRefresh: _refresh,
-                  child: _buildContent(snapshot.data ?? const <WantedPost>[]),
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: {
+                        ...ScrollConfiguration.of(context).dragDevices,
+                        PointerDeviceKind.mouse,
+                      },
+                    ),
+                    child: _buildContent(snapshot.data ?? const <WantedPost>[]),
+                  ),
                 );
               },
             ),
