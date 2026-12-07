@@ -111,6 +111,8 @@ class AccountApi {
         'new_password2': confirmPassword,
       },
     );
+    // Password changes revoke every server-side token, including this one.
+    session.signOut();
   }
 
   // ------------------------------------------------------------- profile
