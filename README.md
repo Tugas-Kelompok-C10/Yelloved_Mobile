@@ -135,7 +135,7 @@ Modul Account & Profile memakai route berikut sebagai default:
 - Transactions memakai `GET /transactions/api/` dan mengirim token yang sama. Override path dengan `API_TRANSACTIONS_PATH` jika backend memakai URL berbeda.
 - Kartu aktivitas di profil membuka halaman Items, Wanted Board, dan Transactions. Items dan Wanted Board saat ini masih berupa UI, belum mengambil data DRF.
 
-Alamat default API adalah `https://cindy-olivia-yelloved.pws.cs.ui.ac.id`, sama dengan website Yelloved. Jalankan Flutter seperti biasa untuk memakai URL tersebut:
+Alamat default API adalah `https://muhammad-adib51-yelloved.pws.cs.ui.ac.id`, sesuai proyek PWS Yelloved milik Muhammad Adib. Jalankan Flutter seperti biasa untuk memakai URL tersebut:
 
 ```bash
 flutter run
