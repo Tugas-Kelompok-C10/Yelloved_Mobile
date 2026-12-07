@@ -6,7 +6,6 @@ import 'package:yelloved_mobile/theme/app_sizes.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 import 'matching_api.dart';
-import 'matching_demo.dart';
 import 'matching_models.dart';
 
 /// Item matching dashboard: the four tabs from the web, read-only for now.
@@ -26,11 +25,7 @@ class _MatchingPageState extends State<MatchingPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _api ??=
-        widget.api ??
-        (matchingDemoMode
-            ? createDemoMatchingApi()
-            : MatchingApi(session: AppSessionScope.of(context)));
+    _api ??= widget.api ?? MatchingApi(session: AppSessionScope.of(context));
   }
 
   @override
@@ -42,8 +37,6 @@ class _MatchingPageState extends State<MatchingPage> {
   @override
   Widget build(BuildContext context) {
     final session = AppSessionScope.of(context);
-    // Demo mode skips login and reads sample data (see matching_demo.dart).
-    final demo = widget.api == null && matchingDemoMode;
     return DefaultTabController(
       length: MatchingTab.values.length,
       child: Scaffold(
@@ -52,18 +45,7 @@ class _MatchingPageState extends State<MatchingPage> {
           children: [
             const CustomTopNav(),
             const _Header(),
-            if (demo)
-              Container(
-                width: double.infinity,
-                color: AppColors.lightYellow,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: const Text(
-                  'Demo mode: sample data, no server',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppColors.violet),
-                ),
-              ),
-            if (demo || session.isAuthenticated) ...[
+            if (session.isAuthenticated) ...[
               const _Tabs(),
               Expanded(
                 child: TabBarView(
