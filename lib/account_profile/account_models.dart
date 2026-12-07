@@ -1,4 +1,4 @@
-/// Data models for the account profile endpoints under /account/api/mobile/.
+/// Data models for the account profile endpoints under /account/api/.
 library;
 
 String _str(Object? value) => value?.toString() ?? '';
