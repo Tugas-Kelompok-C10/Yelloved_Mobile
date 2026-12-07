@@ -3,39 +3,20 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:yelloved_mobile/core/account_profile_action.dart';
+import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/theme/app_assets.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 
 import 'catalogue_api.dart';
+import 'catalogue_filters.dart';
+import 'catalogue_listing_banner.dart';
+import 'catalogue_widgets.dart';
+import 'item_create_page.dart';
+import 'item_detail_page.dart';
 
 const _muted = Color(0xFF655067);
 const _gap = 12.0;
-
-typedef _Filter = ({String label, Map<String, String> options});
-
-const _filters = <String, _Filter>{
-  'category': (
-    label: 'Kategori',
-    options: {
-      'fashion': 'Fashion',
-      'electronics': 'Elektronik',
-      'books': 'Buku & Keperluan Kuliah',
-      'home': 'Perlengkapan Kos',
-      'skincare': 'Skincare',
-      'kitchen_houseware': 'Alat Masak & Houseware',
-      'accessories': 'Aksesoris',
-    },
-  ),
-  'condition': (
-    label: 'Kondisi',
-    options: {'like_new': 'Sangat Baik', 'good': 'Baik', 'fair': 'Layak Pakai'},
-  ),
-  'listing_type': (
-    label: 'Tipe Listing',
-    options: {'sale': 'Jual', 'free': 'Gratis', 'swap': 'Tukar'},
-  ),
-};
 
 class ItemsPage extends StatefulWidget {
   const ItemsPage({super.key, this.api});
@@ -76,10 +57,43 @@ class _ItemsPageState extends State<ItemsPage> {
     _reload();
   }
 
+  void _openItem(int id) {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ItemDetailPage(
+          itemId: id,
+          api: _api,
+          onItemsChanged: () {
+            if (mounted) _reload();
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCreate() async {
+    FocusScope.of(context).unfocus();
+    final session = AppSessionScope.of(context);
+    if (!session.isAuthenticated) {
+      await Navigator.of(context).pushNamed<void>('/account');
+      if (!mounted || !session.isAuthenticated) return;
+    }
+
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => ItemCreatePage(api: _api)),
+    );
+    if (!mounted || created != true) return;
+    _reload();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Barang berhasil ditambahkan.')),
+    );
+  }
+
   Future<void> _chooseFilter(
     BuildContext context,
     String parameter,
-    _Filter filter,
+    CatalogueFilter filter,
   ) async {
     FocusScope.of(context).unfocus();
     final current = _selection[parameter] ?? '';
@@ -213,7 +227,7 @@ class _ItemsPageState extends State<ItemsPage> {
                       }
                       if (snapshot.hasError) {
                         return SliverToBoxAdapter(
-                          child: _CatalogueMessage(
+                          child: CatalogueMessage(
                             icon: Icons.cloud_off_outlined,
                             title: 'Barang gagal dimuat.',
                             detail: 'Periksa koneksi, lalu coba lagi.',
@@ -227,15 +241,25 @@ class _ItemsPageState extends State<ItemsPage> {
                       final items = snapshot.requireData;
                       if (items.isEmpty) {
                         return const SliverToBoxAdapter(
-                          child: _CatalogueMessage(
+                          child: CatalogueMessage(
                             icon: Icons.search_off_rounded,
                             title: 'Tidak ada barang ditemukan.',
                             detail: 'Coba kata kunci atau filter lain.',
                           ),
                         );
                       }
-                      return _CatalogueResults(items: items, columns: columns);
+                      return _CatalogueResults(
+                        items: items,
+                        columns: columns,
+                        onOpenItem: _openItem,
+                      );
                     },
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
+                  sliver: SliverToBoxAdapter(
+                    child: CatalogueListingBanner(onListItem: _openCreate),
                   ),
                 ),
               ],
@@ -321,7 +345,7 @@ class _ItemsPageState extends State<ItemsPage> {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                for (final entry in _filters.entries)
+                for (final entry in catalogueFilters.entries)
                   OutlinedButton.icon(
                     onPressed: () =>
                         _chooseFilter(context, entry.key, entry.value),
@@ -411,10 +435,15 @@ class _CatalogueIntro extends StatelessWidget {
 }
 
 class _CatalogueResults extends StatelessWidget {
-  const _CatalogueResults({required this.items, required this.columns});
+  const _CatalogueResults({
+    required this.items,
+    required this.columns,
+    required this.onOpenItem,
+  });
 
   final List<CatalogueItem> items;
   final int columns;
+  final ValueChanged<int> onOpenItem;
 
   @override
   Widget build(BuildContext context) {
@@ -445,7 +474,10 @@ class _CatalogueResults extends StatelessWidget {
                       if (column > 0) const SizedBox(width: _gap),
                       Expanded(
                         child: row * columns + column < items.length
-                            ? _ItemCard(item: items[row * columns + column])
+                            ? _ItemCard(
+                                item: items[row * columns + column],
+                                onOpenItem: onOpenItem,
+                              )
                             : const SizedBox.shrink(),
                       ),
                     ],
@@ -461,130 +493,67 @@ class _CatalogueResults extends StatelessWidget {
 }
 
 class _ItemCard extends StatelessWidget {
-  const _ItemCard({required this.item});
+  const _ItemCard({required this.item, required this.onOpenItem});
 
   final CatalogueItem item;
+  final ValueChanged<int> onOpenItem;
 
   @override
   Widget build(BuildContext context) {
-    final photo = item.photoUrl;
-    const fallback = ColoredBox(
-      color: AppColors.text,
-      child: Center(
-        child: Icon(
-          Icons.image_not_supported_outlined,
-          color: _muted,
-          semanticLabel: 'Foto tidak tersedia',
-        ),
-      ),
-    );
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AspectRatio(
-            aspectRatio: 6 / 5,
-            child: photo == null || photo.path.endsWith('.svg')
-                ? fallback
-                : Image.network(
-                    photo.toString(),
-                    fit: BoxFit.cover,
-                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                    excludeFromSemantics: true,
-                    errorBuilder: (context, error, stack) => fallback,
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  item.price,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      color: _muted,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        item.location,
-                        style: const TextStyle(color: _muted, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CatalogueMessage extends StatelessWidget {
-  const _CatalogueMessage({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String detail;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.lightYellow,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(AppSizes.radius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
+      child: InkWell(
+        onTap: () => onOpenItem(item.id),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(icon, color: AppColors.violet, size: 28),
-            const SizedBox(height: 8),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
+            AspectRatio(
+              aspectRatio: 6 / 5,
+              child: CataloguePhoto(photoUrl: item.photoUrl),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.price,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        color: _muted,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          item.location,
+                          style: const TextStyle(color: _muted, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            Text(detail, textAlign: TextAlign.center),
-            if (action != null) ...[const SizedBox(height: 12), action!],
           ],
         ),
       ),
