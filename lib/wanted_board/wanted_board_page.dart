@@ -611,49 +611,53 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
-                  final columns = width < 420
-                      ? 1
-                      : width < 900
-                      ? 2
-                      : 4;
+                  final columns = width < 900 ? 2 : 4;
                   const crossAxisSpacing = 20.0;
                   const cardHeight = 210.0;
                   final cardWidth =
                       (width - crossAxisSpacing * (columns - 1)) / columns;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: (posts.isEmpty ? 1 : posts.length) + 1,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: crossAxisSpacing,
-                      mainAxisSpacing: 32,
-                      childAspectRatio: cardWidth / cardHeight,
-                    ),
-                    itemBuilder: (context, index) {
-                      if (index == (posts.isEmpty ? 1 : posts.length)) {
-                        return _PinInvitation(onTap: _showCreateForm);
-                      }
-                      if (posts.isEmpty) return const _EmptyBoardNote();
-                      final post = posts[index];
-                      final isOwner = _isOwnedPost(post);
-                      return _WantedCard(
-                        post: post,
-                        noteIndex: index,
-                        isOwner: isOwner,
-                        onTap: () =>
-                            _openPostDetail(post, feedbackContext: context),
-                        onPrimaryAction: isOwner
-                            ? () => _openPostDetail(
-                                post,
-                                feedbackContext: context,
-                              )
-                            : () => _showOfferForm(
-                                post,
-                                feedbackContext: context,
-                              ),
-                      );
-                    },
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: posts.isEmpty ? 1 : posts.length,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: crossAxisSpacing,
+                          mainAxisSpacing: 32,
+                          childAspectRatio: cardWidth / cardHeight,
+                        ),
+                        itemBuilder: (context, index) {
+                          if (posts.isEmpty) return const _EmptyBoardNote();
+                          final post = posts[index];
+                          final isOwner = _isOwnedPost(post);
+                          return _WantedCard(
+                            post: post,
+                            noteIndex: index,
+                            isOwner: isOwner,
+                            onTap: () =>
+                                _openPostDetail(post, feedbackContext: context),
+                            onPrimaryAction: isOwner
+                                ? () => _openPostDetail(
+                                    post,
+                                    feedbackContext: context,
+                                  )
+                                : () => _showOfferForm(
+                                    post,
+                                    feedbackContext: context,
+                                  ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 32),
+                      SizedBox(
+                        width: double.infinity,
+                        height: cardHeight,
+                        child: _PinInvitation(onTap: _showCreateForm),
+                      ),
+                    ],
                   );
                 },
               ),

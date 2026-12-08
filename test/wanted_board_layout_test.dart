@@ -109,7 +109,7 @@ void main() {
     session.dispose();
   });
 
-  testWidgets('Wanted Board uses one column on phone and two on tablet', (
+  testWidgets('Wanted Board keeps two columns on phone and tablet', (
     tester,
   ) async {
     await pumpBoard(tester, size: const Size(390, 844));
@@ -117,7 +117,7 @@ void main() {
     expect(
       (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
           .crossAxisCount,
-      1,
+      2,
     );
 
     await pumpBoard(tester, size: const Size(768, 1024));
@@ -150,6 +150,17 @@ void main() {
     expect(find.text('Post 13'), findsOneWidget);
     expect(find.text('Post 24'), findsOneWidget);
     expect(find.text('Post 12'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Pin yours fills the board width at the end', (tester) async {
+    await pumpBoard(tester, size: const Size(390, 844));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    final pinCard = find.widgetWithText(OutlinedButton, 'Pin yours here');
+    await tester.ensureVisible(pinCard);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(pinCard).width, greaterThan(300));
     expect(tester.takeException(), isNull);
   });
 
