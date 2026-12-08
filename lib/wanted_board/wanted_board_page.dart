@@ -2,6 +2,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:yelloved_mobile/chat/chat_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
@@ -166,8 +167,21 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   }) async {
     await Navigator.of(feedbackContext, rootNavigator: true).push<void>(
       MaterialPageRoute<void>(
-        builder: (detailContext) =>
-            WantedPostDetailPage(post: post, onHomeTap: widget.onHomeTap),
+        builder: (detailContext) => WantedPostDetailPage(
+          post: post,
+          onHomeTap: () {
+            Navigator.of(
+              detailContext,
+              rootNavigator: true,
+            ).popUntil((route) => route.isFirst);
+            widget.onHomeTap?.call();
+          },
+          onMessageTap: () => Navigator.push<void>(
+            detailContext,
+            MaterialPageRoute<void>(builder: (_) => const ChatPage()),
+          ),
+          onOffer: () => _showOfferForm(post, feedbackContext: detailContext),
+        ),
       ),
     );
   }
@@ -421,7 +435,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 18,
                   mainAxisSpacing: 32,
-                  childAspectRatio: .68,
+                  childAspectRatio: .75,
                 ),
                 itemBuilder: (context, index) =>
                     index == (posts.isEmpty ? 1 : posts.length)

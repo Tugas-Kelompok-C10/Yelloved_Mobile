@@ -5,10 +5,18 @@ import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 class WantedPostDetailPage extends StatelessWidget {
-  const WantedPostDetailPage({super.key, required this.post, this.onHomeTap});
+  const WantedPostDetailPage({
+    super.key,
+    required this.post,
+    this.onHomeTap,
+    required this.onMessageTap,
+    required this.onOffer,
+  });
 
   final WantedPost post;
   final VoidCallback? onHomeTap;
+  final VoidCallback onMessageTap;
+  final VoidCallback onOffer;
 
   @override
   Widget build(BuildContext context) {
@@ -162,6 +170,48 @@ class WantedPostDetailPage extends StatelessWidget {
           ),
         ],
       ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          height: 80,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: const BoxDecoration(
+            color: AppColors.lightPaper,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Row(
+                children: [
+                  _DetailActionIcon(
+                    icon: Icons.chat_bubble_outline,
+                    label: 'Messages',
+                    onPressed: onMessageTap,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 64,
+                      child: FilledButton(
+                        onPressed: onOffer,
+                        style: FilledButton.styleFrom(
+                          textStyle: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        child: const Text('I have it!'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -197,6 +247,37 @@ class WantedPostDetailPage extends StatelessWidget {
     final weeks = age.inDays ~/ 7;
     if (weeks == 1) return '1 week ago';
     return '$weeks weeks ago';
+  }
+}
+
+class _DetailActionIcon extends StatelessWidget {
+  const _DetailActionIcon({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: 64,
+      child: IconButton(
+        tooltip: label,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          foregroundColor: AppColors.violet,
+          backgroundColor: AppColors.lightPaper,
+          side: const BorderSide(color: AppColors.violet),
+          shape: const CircleBorder(),
+          padding: EdgeInsets.zero,
+        ),
+        icon: Icon(icon, size: 25),
+      ),
+    );
   }
 }
 
