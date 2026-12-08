@@ -1,9 +1,8 @@
-
-import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../menu.dart';
-import '../services/api_service.dart';
+import '../core/app_session.dart';
+import 'account_api.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -25,42 +24,27 @@ class _LoginPageState extends State<LoginPage> {
       errorMessage = null;
     });
 
+    final api = AccountApi(session: AppSessionScope.of(context));
     try {
-      final response = await ApiService.post(
-        '/account/api/login/',
-        {
-          'username': usernameController.text.trim(),
-          'password': passwordController.text,
-        },
+      await api.login(
+        username: usernameController.text,
+        password: passwordController.text,
       );
-
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode == 200 && data['success'] == true) {
-        await ApiService.saveToken(data['token']);
-        final savedToken = await ApiService.getToken();
-        debugPrint('Token tersimpan: ${savedToken != null}');
-
-        if (!mounted) return;
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const MyHomePage(
-              title: 'Yelloved',
-            ),
-          ),
-        );
-      } else {
-        setState(() {
-          errorMessage = data['message'] ?? 'Login gagal.';
-        });
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const MyHomePage(title: 'Yelloved'),
+        ),
+      );
+    } on AccountApiException catch (error) {
+      if (mounted) setState(() => errorMessage = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => errorMessage = 'Tidak dapat terhubung ke server.');
       }
-    } catch (e) {
-      setState(() {
-        errorMessage = 'Tidak dapat terhubung ke server.';
-      });
     } finally {
+      api.close();
       if (mounted) {
         setState(() {
           isLoading = false;
@@ -79,9 +63,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Login Yelloved'),
-      ),
+      appBar: AppBar(title: const Text('Login Yelloved')),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -105,10 +87,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
             const SizedBox(height: 16),
             if (errorMessage != null)
-              Text(
-                errorMessage!,
-                style: const TextStyle(color: Colors.red),
-              ),
+              Text(errorMessage!, style: const TextStyle(color: Colors.red)),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
