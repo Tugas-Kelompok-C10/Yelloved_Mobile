@@ -31,6 +31,9 @@ class MyHomePageState extends State<MyHomePage> {
     });
   }
 
+  CustomTopNav _topNav() =>
+      CustomTopNav(onLogoTap: () => _selectTab(0), onSearchTap: showCatalogue);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -39,7 +42,7 @@ class MyHomePageState extends State<MyHomePage> {
         index: _selectedIndex,
         children: [
           _buildHome(),
-          const ItemsPage(),
+          ItemsPage(topNav: _topNav()),
           WantedBoardPage(
             api: widget.wantedApi,
             onHomeTap: () => _selectTab(0),
@@ -51,6 +54,7 @@ class MyHomePageState extends State<MyHomePage> {
         decoration: const BoxDecoration(gradient: AppColors.gradient),
         child: NavigationBar(
           backgroundColor: Colors.transparent,
+          indicatorColor: AppColors.text.withValues(alpha: .18),
           elevation: 0,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
           selectedIndex: _selectedIndex,
@@ -101,10 +105,7 @@ class MyHomePageState extends State<MyHomePage> {
   Widget _buildHome() {
     return Column(
       children: [
-        CustomTopNav(
-          onLogoTap: () => _selectTab(0),
-          onSearchTap: showCatalogue,
-        ),
+        _topNav(),
         Expanded(
           child: HomePage(
             wantedApi: widget.wantedApi,

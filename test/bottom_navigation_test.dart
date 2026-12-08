@@ -11,6 +11,7 @@ import 'package:yelloved_mobile/home/home_page.dart';
 import 'package:yelloved_mobile/items/items_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
+import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 void main() {
   testWidgets('Bottom tabs open pages and preserve the profile form', (
@@ -66,6 +67,7 @@ void main() {
       ),
     );
     expect(find.text('Hi there!'), findsOneWidget);
+    final homeHeaderHeight = tester.getSize(find.byType(CustomTopNav)).height;
 
     Future<void> openTab(String label) async {
       await tester.tap(
@@ -82,9 +84,40 @@ void main() {
 
     await openTab('Catalogue');
     expect(find.byType(ItemsPage), findsOneWidget);
-    expect(find.byType(AppBar), findsOneWidget);
+    expect(tester.getSize(find.byType(CustomTopNav)).height, homeHeaderHeight);
+    final semantics = tester.ensureSemantics();
+    await tester.tap(find.bySemanticsLabel('Go to Home'));
+    semantics.dispose();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).indicatorColor,
+      isNot(Colors.transparent),
+    );
+    expect(find.text('Hi there!'), findsOneWidget);
+    expect(
+      Navigator.of(tester.element(find.byType(NavigationBar))).canPop(),
+      isFalse,
+    );
+
+    await openTab('Catalogue');
+    await tester.tap(find.byTooltip('Cart'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CartPage), findsOneWidget);
+    expect(find.text('My Cart'), findsOneWidget);
+    expect(find.text('Sign in to see your cart.'), findsOneWidget);
+    await tester.tap(find.text('Continue shopping'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
 
     await openTab('Wanted Board');
+    expect(tester.getSize(find.byType(CustomTopNav)).height, homeHeaderHeight);
     expect(find.text('Wanted Board').first, findsOneWidget);
     expect(find.text('Scientific calculator'), findsOneWidget);
     await tester.tap(find.text('Scientific calculator'));

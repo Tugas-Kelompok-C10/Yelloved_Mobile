@@ -6,11 +6,14 @@ import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/chat/chat_page.dart';
 import 'package:yelloved_mobile/transactions/transaction_page.dart';
 
-class CustomTopNav extends StatelessWidget {
+class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onSearchTap;
   final VoidCallback? onLogoTap;
 
   const CustomTopNav({super.key, this.onSearchTap, this.onLogoTap});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(72);
 
   @override
   Widget build(BuildContext context) {
