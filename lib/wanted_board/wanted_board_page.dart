@@ -10,6 +10,7 @@ import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_offer_form.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
+import 'package:yelloved_mobile/widgets/login_required_dialog.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 class WantedBoardPage extends StatefulWidget {
@@ -177,22 +178,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   Future<void> _showLoginRequired({required String action}) async {
     final shouldLogin = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.lightYellow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Login required'),
-        content: Text('Kamu harus login dulu untuk $action.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Nanti'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Login'),
-          ),
-        ],
-      ),
+      builder: (_) => LoginRequiredDialog(action: action),
     );
     if (shouldLogin == true && mounted) {
       await Navigator.pushNamed<void>(context, '/account');
