@@ -24,12 +24,16 @@ class WantedBoardPage extends StatefulWidget {
 
 class _WantedBoardPageState extends State<WantedBoardPage> {
   WantedApi? _api;
-  late Future<List<WantedPost>> _postsFuture;
+  late Future<WantedPostPage> _postsFuture;
+  final _contentScrollController = ScrollController();
   final _searchController = TextEditingController();
   String _search = '';
   String _category = '';
   String _sort = '';
+  int _currentPage = 1;
   bool _checkingCreateAccess = false;
+
+  static const _pageSize = 12;
 
   static const _categories = <({String label, String value})>[
     (label: 'All items', value: ''),
@@ -47,18 +51,20 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     super.didChangeDependencies();
     if (_api != null) return;
     _api = widget.api ?? WantedApi(session: AppSessionScope.of(context));
-    _postsFuture = _loadPosts();
+    _postsFuture = _loadPage();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _contentScrollController.dispose();
     if (widget.api == null) _api?.close();
     super.dispose();
   }
 
-  Future<List<WantedPost>> _loadPosts() {
-    return _api!.fetchWantedPosts(
+  Future<WantedPostPage> _loadPage() {
+    return _api!.fetchWantedPage(
+      page: _currentPage,
       search: _search,
       category: _category,
       sort: _sort,
@@ -66,22 +72,52 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   }
 
   Future<void> _refresh() async {
-    final future = _loadPosts();
+    final future = _loadPage();
     setState(() => _postsFuture = future);
     await future;
+  }
+
+  Future<void> _reloadAfterMutation({bool firstPage = false}) async {
+    if (firstPage) _currentPage = 1;
+    var future = _loadPage();
+    setState(() => _postsFuture = future);
+    var page = await future;
+    if (page.results.isEmpty && page.count > 0 && _currentPage > 1) {
+      _currentPage--;
+      future = _loadPage();
+      setState(() => _postsFuture = future);
+      page = await future;
+    }
+  }
+
+  void _goToPage(int page) {
+    if (page < 1 || page == _currentPage) return;
+    setState(() {
+      _currentPage = page;
+      _postsFuture = _loadPage();
+    });
+    if (_contentScrollController.hasClients) {
+      _contentScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   void _submitSearch(String value) {
     setState(() {
       _search = value.trim();
-      _postsFuture = _loadPosts();
+      _currentPage = 1;
+      _postsFuture = _loadPage();
     });
   }
 
   void _selectCategory(String value) {
     setState(() {
       _category = value;
-      _postsFuture = _loadPosts();
+      _currentPage = 1;
+      _postsFuture = _loadPage();
     });
   }
 
@@ -92,7 +128,8 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
         'budget_asc' => 'budget_desc',
         _ => '',
       };
-      _postsFuture = _loadPosts();
+      _currentPage = 1;
+      _postsFuture = _loadPage();
     });
   }
 
@@ -109,6 +146,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       // Only show the form after the API confirms this user can create posts.
       final options = await _api!.fetchCreateOptions();
       if (!mounted) return;
+      setState(() => _checkingCreateAccess = false);
       final created = await showModalBottomSheet<WantedPost>(
         context: context,
         isScrollControlled: true,
@@ -119,7 +157,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
         builder: (context) => _WantedPostForm(api: _api!, options: options),
       );
       if (created != null && mounted) {
-        setState(() => _postsFuture = _loadPosts());
+        await _reloadAfterMutation(firstPage: true);
         _showInfo('Wanted post created!');
       }
     } catch (error) {
@@ -202,7 +240,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
           ),
         );
     if (isOwner && mounted) {
-      setState(() => _postsFuture = _loadPosts());
+      await _reloadAfterMutation(firstPage: deleted == true);
       if (deleted == true) _showInfo('Wanted post deleted.');
     }
   }
@@ -341,7 +379,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
         children: [
           CustomTopNav(onLogoTap: widget.onHomeTap),
           Expanded(
-            child: FutureBuilder<List<WantedPost>>(
+            child: FutureBuilder<WantedPostPage>(
               future: _postsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -363,7 +401,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                         PointerDeviceKind.mouse,
                       },
                     ),
-                    child: _buildContent(snapshot.data ?? const <WantedPost>[]),
+                    child: _buildContent(snapshot.data!),
                   ),
                 );
               },
@@ -374,7 +412,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     );
   }
 
-  Widget _buildContent(List<WantedPost> posts) {
+  Widget _buildContent(WantedPostPage page) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final contentWidth = constraints.maxWidth.clamp(0.0, 1280.0).toDouble();
@@ -382,6 +420,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
           child: SizedBox(
             width: contentWidth,
             child: ListView(
+              controller: _contentScrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
               children: [
@@ -532,7 +571,11 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                _buildBoard(posts),
+                _buildBoard(page.results.take(_pageSize).toList()),
+                if ((page.count / _pageSize).ceil() > 1) ...[
+                  const SizedBox(height: 20),
+                  _buildPagination(page.count),
+                ],
                 const SizedBox(height: 20),
               ],
             ),
@@ -621,10 +664,116 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     );
   }
 
+  Widget _buildPagination(int count) {
+    final totalPages = (count / _pageSize).ceil();
+    final visiblePages = <int>[];
+    if (totalPages <= 5) {
+      visiblePages.addAll(List.generate(totalPages, (index) => index + 1));
+    } else {
+      final start = (_currentPage - 1).clamp(2, totalPages - 3).toInt();
+      visiblePages.addAll([1, start, start + 1, start + 2, totalPages]);
+    }
+
+    final controls = <Widget>[
+      _PaginationButton(
+        icon: Icons.arrow_back,
+        label: 'Previous page',
+        selected: false,
+        onPressed: _currentPage > 1 ? () => _goToPage(_currentPage - 1) : null,
+      ),
+    ];
+    int? previousPage;
+    for (final page in visiblePages) {
+      if (previousPage != null && page - previousPage > 1) {
+        controls.add(
+          const SizedBox(
+            width: 28,
+            child: Text('…', textAlign: TextAlign.center),
+          ),
+        );
+      }
+      controls.add(
+        _PaginationButton(
+          label: '$page',
+          selected: page == _currentPage,
+          onPressed: page == _currentPage ? null : () => _goToPage(page),
+        ),
+      );
+      previousPage = page;
+    }
+    controls.add(
+      _PaginationButton(
+        icon: Icons.arrow_forward,
+        label: 'Next page',
+        selected: false,
+        onPressed: _currentPage < totalPages
+            ? () => _goToPage(_currentPage + 1)
+            : null,
+      ),
+    );
+    return Center(
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: controls,
+      ),
+    );
+  }
+
   void _showInfo(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _PaginationButton extends StatelessWidget {
+  const _PaginationButton({
+    this.icon,
+    this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final IconData? icon;
+  final String? label;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = const CircleBorder();
+    final style = selected
+        ? FilledButton.styleFrom(
+            backgroundColor: AppColors.violet,
+            foregroundColor: AppColors.text,
+            padding: EdgeInsets.zero,
+            shape: shape,
+          )
+        : OutlinedButton.styleFrom(
+            foregroundColor: AppColors.violet,
+            padding: EdgeInsets.zero,
+            side: BorderSide(
+              color: onPressed == null ? AppColors.gray : AppColors.violet,
+            ),
+            shape: shape,
+          );
+    return SizedBox.square(
+      dimension: 44,
+      child: selected
+          ? FilledButton(
+              onPressed: onPressed,
+              style: style,
+              child: icon == null ? Text(label!) : Icon(icon, size: 18),
+            )
+          : OutlinedButton(
+              onPressed: onPressed,
+              style: style,
+              child: icon == null ? Text(label!) : Icon(icon, size: 18),
+            ),
+    );
   }
 }
 
