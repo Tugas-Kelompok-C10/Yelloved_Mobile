@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -38,6 +39,8 @@ void main() {
   late int totalCount;
   late List<int> requestedPages;
   late bool networkAvailable;
+  late Set<String> deletedPostIds;
+  late Completer<http.Response>? pendingDeleteResponse;
 
   Future<void> pumpBoard(WidgetTester tester, {required Size size}) async {
     tester.view.devicePixelRatio = 1;
@@ -65,6 +68,8 @@ void main() {
     totalCount = 2;
     requestedPages = [];
     networkAvailable = true;
+    deletedPostIds = {};
+    pendingDeleteResponse = null;
     api = WantedApi(
       session: session,
       baseUrl: 'https://example.com',
@@ -82,23 +87,30 @@ void main() {
             ],
           });
         }
+        if (request.method == 'DELETE') {
+          final postId = request.url.pathSegments.last;
+          final response =
+              await (pendingDeleteResponse?.future ??
+                  Future.value(http.Response('', 204)));
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            deletedPostIds.add(postId);
+          }
+          return response;
+        }
         final page = int.parse(request.url.queryParameters['page'] ?? '1');
         requestedPages.add(page);
         final start = (page - 1) * 12;
-        final itemCount = (totalCount - start).clamp(0, 12);
-        final results = List.generate(
-          itemCount,
-          (index) => {
-            ..._post(
-              id: 'wanted-${start + index + 1}',
-              requester: start + index == 0 ? 1 : 2,
-            ),
-            'title': 'Post ${start + index + 1}',
-          },
-        );
-        final totalPages = (totalCount / 12).ceil();
+        final remainingPosts = List.generate(totalCount, (index) {
+          final postId = 'wanted-${index + 1}';
+          return {
+            ..._post(id: postId, requester: index == 0 ? 1 : 2),
+            'title': 'Post ${index + 1}',
+          };
+        }).where((post) => !deletedPostIds.contains(post['id'])).toList();
+        final results = remainingPosts.skip(start).take(12).toList();
+        final totalPages = (remainingPosts.length / 12).ceil();
         return _json({
-          'count': totalCount,
+          'count': remainingPosts.length,
           'next': page < totalPages
               ? 'https://example.com/wanted-post/api/?page=${page + 1}'
               : null,
@@ -172,6 +184,33 @@ void main() {
     expect(find.text('Post 1'), findsOneWidget);
     expect(find.text('Offline mode — showing saved posts.'), findsOneWidget);
     expect(find.text('Unable to load wanted posts.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Delete hides a post immediately and rolls back on API failure', (
+    tester,
+  ) async {
+    await pumpBoard(tester, size: const Size(390, 844));
+    final manageButton = find.widgetWithText(FilledButton, 'Manage post');
+    await tester.ensureVisible(manageButton);
+    await tester.pumpAndSettle();
+    tester.widget<FilledButton>(manageButton).onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.byType(WantedPostDetailPage), findsOneWidget);
+
+    pendingDeleteResponse = Completer<http.Response>();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WantedPostDetailPage), findsNothing);
+    expect(find.text('Post 1'), findsNothing);
+
+    pendingDeleteResponse!.complete(_json({'detail': 'Delete failed.'}, 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Post 1'), findsOneWidget);
+    expect(find.textContaining('Could not delete wanted post'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

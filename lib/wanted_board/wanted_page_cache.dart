@@ -53,6 +53,32 @@ class WantedPageCache {
     await preferences.setStringList(_indexKey, keys.take(_maxPages).toList());
   }
 
+  Future<void> removePost(String postId) async {
+    final preferences = await SharedPreferences.getInstance();
+    final keys = preferences.getStringList(_indexKey) ?? <String>[];
+    for (final key in keys) {
+      final encoded = preferences.getString(key);
+      if (encoded == null) continue;
+      try {
+        final page = jsonDecode(encoded) as Map<String, dynamic>;
+        final results = (page['results'] as List<dynamic>?) ?? <dynamic>[];
+        final filtered = results.where((item) {
+          return item is! Map<String, dynamic> ||
+              item['id']?.toString() != postId;
+        }).toList();
+        if (filtered.length == results.length) continue;
+        final count = page['count'] as int? ?? results.length;
+        page['count'] = count > 0 ? count - 1 : 0;
+        page['results'] = filtered;
+        await preferences.setString(key, jsonEncode(page));
+      } on FormatException {
+        continue;
+      } on TypeError {
+        continue;
+      }
+    }
+  }
+
   String _cacheKey({
     required int page,
     required String search,

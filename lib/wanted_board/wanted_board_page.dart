@@ -39,6 +39,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   bool _refreshingCachedPosts = false;
   int _loadGeneration = 0;
   final _pageCache = WantedPageCache();
+  final _optimisticallyDeletedPostIds = <String>{};
 
   static const _pageSize = 12;
 
@@ -183,19 +184,25 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
 
   Future<void> _refresh() async {
     final future = _loadPage();
-    setState(() => _postsFuture = future);
+    setState(() {
+      _postsFuture = future;
+    });
     await future;
   }
 
   Future<void> _reloadAfterMutation({bool firstPage = false}) async {
     if (firstPage) _currentPage = 1;
     var future = _loadPage();
-    setState(() => _postsFuture = future);
+    setState(() {
+      _postsFuture = future;
+    });
     var page = await future;
-    if (page.results.isEmpty && page.count > 0 && _currentPage > 1) {
+    if (page.results.isEmpty && _currentPage > 1) {
       _currentPage--;
       future = _loadPage();
-      setState(() => _postsFuture = future);
+      setState(() {
+        _postsFuture = future;
+      });
       page = await future;
     }
   }
@@ -334,9 +341,8 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
             ),
           ),
         );
-    if (isOwner && mounted) {
+    if (isOwner && mounted && deleted != true) {
       await _reloadAfterMutation(firstPage: deleted == true);
-      if (deleted == true) _showInfo('Wanted post deleted.');
     }
   }
 
@@ -412,21 +418,45 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       ),
     );
     if (confirm != true) return false;
+    setState(() => _optimisticallyDeletedPostIds.add(post.id));
+    unawaited(Future<void>.delayed(Duration.zero, () => _completeDelete(post)));
+    return true;
+  }
+
+  Future<void> _completeDelete(WantedPost post) async {
     try {
       await _api!.deleteWanted(post.id);
-      return true;
     } catch (error) {
-      if (!mounted) return false;
+      if (!mounted) return;
+      setState(() => _optimisticallyDeletedPostIds.remove(post.id));
       if (error is WantedApiException &&
           (error.statusCode == 401 || error.statusCode == 403)) {
         AppSessionScope.of(context).signOut();
         await _showLoginRequired(action: 'menghapus wanted post');
-      } else if (feedbackContext.mounted) {
-        ScaffoldMessenger.of(feedbackContext)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error.toString())));
+      } else {
+        _showInfo('Could not delete wanted post: $error');
       }
-      return false;
+      unawaited(_reloadAfterMutation().catchError((_) {}));
+      return;
+    }
+
+    if (!mounted) return;
+    try {
+      await _pageCache.removePost(post.id);
+    } catch (_) {
+      // Cache cleanup is optional; keep the card hidden while refreshing.
+    }
+    try {
+      await _reloadAfterMutation();
+      if (mounted) {
+        setState(() => _optimisticallyDeletedPostIds.remove(post.id));
+      }
+      if (mounted) _showInfo('Wanted post deleted.');
+    } catch (error) {
+      if (mounted) {
+        setState(() => _optimisticallyDeletedPostIds.remove(post.id));
+        _showInfo('Post deleted, but the board could not refresh: $error');
+      }
     }
   }
 
@@ -688,7 +718,15 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                _buildBoard(page.results.take(_pageSize).toList()),
+                _buildBoard(
+                  page.results
+                      .where(
+                        (post) =>
+                            !_optimisticallyDeletedPostIds.contains(post.id),
+                      )
+                      .take(_pageSize)
+                      .toList(),
+                ),
                 if ((page.count / _pageSize).ceil() > 1) ...[
                   const SizedBox(height: 20),
                   _buildPagination(page.count),
