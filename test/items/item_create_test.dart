@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/items/catalogue_api.dart';
+import 'package:yelloved_mobile/items/catalogue_listing_banner.dart';
 import 'package:yelloved_mobile/items/item_create_page.dart';
 import 'package:yelloved_mobile/items/items_page.dart';
 import 'package:yelloved_mobile/theme/app_theme.dart';
@@ -18,7 +19,10 @@ CatalogueApi _api(MockClient client) {
 }
 
 Future<void> _openBanner(WidgetTester tester) async {
-  final button = find.text('List your item');
+  final button = find.descendant(
+    of: find.byType(CatalogueListingBanner),
+    matching: find.text('List your item'),
+  );
   await tester.dragUntilVisible(
     button.hitTestable(),
     find.byType(CustomScrollView),
@@ -77,7 +81,7 @@ void main() {
   );
 
   testWidgets(
-    'banner routes a guest to account and opens the form after sign-in',
+    'top button routes a guest to account and opens the form after sign-in',
     (tester) async {
       final session = AppSession();
       addTearDown(session.dispose);
@@ -104,7 +108,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await _openBanner(tester);
+      await tester.tap(find.text('List your item').first);
+      await tester.pumpAndSettle();
       expect(find.text('Masuk akun'), findsOneWidget);
       expect(find.byType(ItemCreatePage), findsNothing);
       await tester.tap(find.text('Masuk akun'));

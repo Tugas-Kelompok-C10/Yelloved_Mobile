@@ -36,6 +36,14 @@ class MatchingApi {
 
   // ---- Create ----
 
+  Future<List<({int id, String title})>> fetchOfferItems(int itemId) async {
+    final data = await _request('GET', '${_path}item/$itemId/request/');
+    return [
+      for (final item in (data['offered_items'] as List))
+        (id: item['id'] as int, title: item['title'] as String),
+    ];
+  }
+
   /// [offerPrice] is required for sale listings, [offeredItemId] for swap
   /// listings. Leave both null for free items.
   Future<ItemRequest> createRequest({
@@ -49,8 +57,8 @@ class MatchingApi {
       '${_path}item/$itemId/request/',
       body: {
         'message': message,
-        if (offerPrice != null) 'offer_price': offerPrice,
-        if (offeredItemId != null) 'offered_item': offeredItemId,
+        'offer_price': ?offerPrice,
+        'offered_item': ?offeredItemId,
       },
     );
     return ItemRequest.fromJson(data as Map<String, dynamic>);
@@ -69,6 +77,15 @@ class MatchingApi {
       body: {'item': itemId, 'message': message},
     );
     return ItemOffer.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<List<({MatchSuggestion match, bool wanted})>>
+  fetchHomeSuggestions() async {
+    final data = await _request('GET', '${_path}home-suggestions/');
+    return [
+      for (final row in (data as List).cast<Map<String, dynamic>>())
+        (match: MatchSuggestion.fromJson(row), wanted: row['kind'] == 'wanted'),
+    ];
   }
 
   // ---- Suggestions ----

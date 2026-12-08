@@ -35,7 +35,8 @@ class CartApi {
 
   Future<String> checkoutCod({
     required String authorization,
-    required List<int> cartItemIds,
+    List<int>? cartItemIds,
+    int? itemId,
     required String meetingLocation,
     required DateTime meetingTime,
   }) async {
@@ -44,7 +45,8 @@ class CartApi {
       _baseUrl.resolve('/transactions/api/checkout/cod/'),
       authorization,
       body: {
-        'cart_item_ids': cartItemIds,
+        'cart_item_ids': ?cartItemIds,
+        'item_id': ?itemId,
         'cod_meeting_location': meetingLocation,
         'cod_meeting_time': meetingTime.toUtc().toIso8601String(),
       },

@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/item_matching/item_matching.dart';
+import 'package:yelloved_mobile/item_matching/matching_api.dart';
+import 'package:yelloved_mobile/item_matching/matching_models.dart';
 import 'package:yelloved_mobile/items/catalogue_api.dart';
 import 'package:yelloved_mobile/items/catalogue_widgets.dart';
 import 'package:yelloved_mobile/items/item_create_page.dart';
@@ -42,6 +44,9 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late final _catalogue = widget.catalogueApi ?? CatalogueApi();
   WantedApi? _wanted;
+  MatchingApi? _matching;
+  String? _matchingAuthorization;
+  Future<List<({MatchSuggestion match, bool wanted})>>? _matches;
   late Future<List<CatalogueItem>> _freeItems;
   late Future<List<CatalogueItem>> _listings;
   late Future<WantedPostPage> _posts;
@@ -50,10 +55,16 @@ class _HomePageState extends State<HomePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_wanted != null) return;
-    _wanted =
-        widget.wantedApi ?? WantedApi(session: AppSessionScope.of(context));
-    _load();
+    final session = AppSessionScope.of(context);
+    if (_wanted == null) {
+      _wanted = widget.wantedApi ?? WantedApi(session: session);
+      _matching = MatchingApi(session: session, baseUrl: _catalogue.baseUrl);
+      _load();
+    }
+    if (_matchingAuthorization != session.authorizationHeader) {
+      _matchingAuthorization = session.authorizationHeader;
+      _loadMatches();
+    }
   }
 
   void _load() {
@@ -70,18 +81,104 @@ class _HomePageState extends State<HomePage> {
     _posts.ignore();
   }
 
+  void _loadMatches() {
+    _matches = _matchingAuthorization == null
+        ? null
+        : _matching!.fetchHomeSuggestions();
+    _matches?.ignore();
+  }
+
   Future<void> _refresh() async {
-    setState(_load);
+    setState(() {
+      _load();
+      _loadMatches();
+    });
     // Each section displays its own request error and retry action.
-    await Future.wait([_freeItems, _listings, _posts])
+    await Future.wait([_freeItems, _listings, _posts, ?_matches])
         .then<void>((_) {}, onError: (Object _) {});
   }
 
   @override
   void dispose() {
+    _matching?.close();
     if (widget.catalogueApi == null) _catalogue.close();
     if (widget.wantedApi == null) _wanted?.close();
     super.dispose();
+  }
+
+  Widget _homeMatches() {
+    if (_matches == null) {
+      return _MatchNotice(
+        'Sign in to see your matches.',
+        action: TextButton(
+          onPressed: _requireSignIn,
+          child: const Text('Sign in'),
+        ),
+      );
+    }
+    return FutureBuilder(
+      key: ValueKey(_matchingAuthorization),
+      future: _matches,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const _MatchNotice('Finding matches…');
+        }
+        if (snapshot.hasError) {
+          return _MatchNotice(
+            'Could not load matches.',
+            action: TextButton(
+              onPressed: () => setState(_loadMatches),
+              child: const Text('Try again'),
+            ),
+          );
+        }
+        final matches = snapshot.data!;
+        if (matches.isEmpty) {
+          return const _MatchNotice(
+            'No matches yet. Add a listing or a wanted post to find matches.',
+          );
+        }
+        return Column(
+          children: [
+            for (final entry in matches.take(3))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _MatchNotice(
+                  entry.wanted
+                      ? '${entry.match.wantedTitle} matches your listing ${entry.match.itemTitle}.'
+                      : '${entry.match.itemTitle} matches your wanted post ${entry.match.wantedTitle}.',
+                  action: TextButton(
+                    onPressed: () => _openMatch(entry.match, entry.wanted),
+                    child: Text(entry.wanted ? 'Offer an item' : 'View item'),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _openMatch(MatchSuggestion match, bool wanted) async {
+    if (!wanted) {
+      _openItem(match.itemId);
+      return;
+    }
+    final authorization = _matchingAuthorization;
+    try {
+      final post = await _wanted!.fetchWantedDetail(match.wantedId);
+      if (mounted && authorization == _matchingAuthorization) {
+        await _offer(post);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open the wanted post. Try again.'),
+          ),
+        );
+      }
+    }
   }
 
   Future<bool> _requireSignIn() async {
@@ -103,11 +200,11 @@ class _HomePageState extends State<HomePage> {
     await _refresh();
   }
 
-  void _openItem(CatalogueItem item) {
+  void _openItem(int itemId) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => ItemDetailPage(
-          itemId: item.id,
+          itemId: itemId,
           api: _catalogue,
           onItemsChanged: () {
             if (mounted) _refresh();
@@ -224,7 +321,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const _MatchNotice(),
+                      _homeMatches(),
                       const SizedBox(height: 32),
                       IntrinsicHeight(
                         child: Row(
@@ -392,7 +489,7 @@ class _HomePageState extends State<HomePage> {
             _ListingCard(
               item: item,
               isFree: isFree,
-              onTap: () => _openItem(item),
+              onTap: () => _openItem(item.id),
             ),
         ],
       ),
@@ -454,7 +551,10 @@ class _HomeLink extends StatelessWidget {
 }
 
 class _MatchNotice extends StatelessWidget {
-  const _MatchNotice();
+  const _MatchNotice(this.message, {this.action});
+
+  final String message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -462,13 +562,14 @@ class _MatchNotice extends StatelessWidget {
       color: AppColors.text,
       borderRadius: BorderRadius.circular(24),
     ),
-    child: const Padding(
-      padding: EdgeInsets.all(18),
+    child: Padding(
+      padding: const EdgeInsets.all(18),
       child: Row(
         children: [
-          Icon(Icons.link, size: 24),
-          SizedBox(width: 12),
-          Expanded(child: Text('Personalized matches are unavailable.')),
+          const Icon(Icons.link, size: 24),
+          const SizedBox(width: 12),
+          Expanded(child: Text(message)),
+          ?action,
         ],
       ),
     ),

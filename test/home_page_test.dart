@@ -126,7 +126,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Hi there!'), findsOneWidget);
-    expect(find.text('Personalized matches are unavailable.'), findsOneWidget);
+    expect(find.text('Sign in to see your matches.'), findsOneWidget);
     expect(requests.map((request) => request.queryParameters), [
       {'listing_type': 'free'},
       isEmpty,

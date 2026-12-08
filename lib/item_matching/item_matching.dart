@@ -8,7 +8,7 @@ import 'package:yelloved_mobile/widgets/top_nav.dart';
 import 'matching_api.dart';
 import 'matching_models.dart';
 
-/// Item matching dashboard: the four tabs from the web, read-only for now.
+/// Item matching dashboard: the four tabs from the web.
 class MatchingPage extends StatefulWidget {
   const MatchingPage({super.key, this.api});
 
@@ -53,7 +53,9 @@ class _MatchingPageState extends State<MatchingPage> {
                     for (final tab in MatchingTab.values)
                       _TabContent(
                         // Rebuild lists when the account changes.
-                        key: ValueKey('${tab.key}-${session.authorizationHeader.hashCode}'),
+                        key: ValueKey(
+                          '${tab.key}-${session.authorizationHeader.hashCode}',
+                        ),
                         tab: tab,
                         api: _api!,
                       ),
@@ -178,12 +180,80 @@ class _TabContentState extends State<_TabContent>
 
   Future<void> _refresh() async {
     final future = widget.api.fetchDashboard(widget.tab);
-    setState(() => _future = future);
+    setState(() {
+      _future = future;
+    });
     try {
       await future;
     } catch (_) {
       // The error is shown by the FutureBuilder.
     }
+  }
+
+  bool _updating = false;
+
+  Future<void> _transition(
+    String label,
+    Future<Object> Function() update,
+  ) async {
+    if (_updating) return;
+    setState(() => _updating = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('$label this match?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Go back'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(label),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await update();
+      if (mounted) await _refresh();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+        await _refresh();
+      }
+    } finally {
+      if (mounted) setState(() => _updating = false);
+    }
+  }
+
+  Widget _actions(
+    Widget card,
+    MatchingStatus status,
+    Map<String, Future<Object> Function()> actions,
+  ) {
+    if (status != MatchingStatus.pending) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          children: [
+            for (final entry in actions.entries)
+              OutlinedButton(
+                onPressed: _updating
+                    ? null
+                    : () => _transition(entry.key, entry.value),
+                child: Text(entry.key),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 
   @override
@@ -202,10 +272,31 @@ class _TabContentState extends State<_TabContent>
         final cards = <Widget>[
           if (widget.tab.isRequestTab)
             for (final request in dashboard.requests)
-              _RequestCard(request: request, tab: widget.tab)
+              _actions(
+                _RequestCard(request: request, tab: widget.tab),
+                request.status,
+                {
+                  if (widget.tab.isActionable) ...{
+                    'Accept': () => widget.api.acceptRequest(request.id),
+                    'Reject': () => widget.api.rejectRequest(request.id),
+                  } else
+                    'Cancel request': () =>
+                        widget.api.cancelRequest(request.id),
+                },
+              )
           else
             for (final offer in dashboard.offers)
-              _OfferCard(offer: offer, tab: widget.tab, api: widget.api),
+              _actions(
+                _OfferCard(offer: offer, tab: widget.tab, api: widget.api),
+                offer.status,
+                {
+                  if (widget.tab.isActionable) ...{
+                    'Accept': () => widget.api.acceptOffer(offer.id),
+                    'Reject': () => widget.api.rejectOffer(offer.id),
+                  } else
+                    'Withdraw': () => widget.api.withdrawOffer(offer.id),
+                },
+              ),
         ];
         return RefreshIndicator(
           onRefresh: _refresh,
@@ -493,7 +584,9 @@ class _ErrorState extends StatelessWidget {
             const Icon(Icons.error_outline, size: 40, color: AppColors.error),
             const SizedBox(height: 12),
             Text(
-              expired ? 'Your session has expired. Please log in again.' : '$error',
+              expired
+                  ? 'Your session has expired. Please log in again.'
+                  : '$error',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -528,8 +621,18 @@ String? formatRupiah(String? value) {
 }
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// Local date, e.g. "7 Dec 2026, 20:30".
