@@ -2,13 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 
 import 'package:yelloved_mobile/account_profile/account_profile_page.dart';
-import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/home/home_page.dart';
 import 'package:yelloved_mobile/items/items_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
-import 'package:yelloved_mobile/transactions/transaction_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
-import 'package:yelloved_mobile/item_matching/item_matching.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 class MyHomePage extends StatefulWidget {
@@ -18,11 +16,15 @@ class MyHomePage extends StatefulWidget {
   final WantedApi? wantedApi;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  MyHomePageState createState() => MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
+class MyHomePageState extends State<MyHomePage> {
   int _selectedIndex = 0;
+
+  void showHome() => _selectTab(0);
+
+  void showCatalogue() => _selectTab(1);
 
   void _selectTab(int index) {
     FocusScope.of(context).unfocus();
@@ -30,6 +32,9 @@ class _MyHomePageState extends State<MyHomePage> {
       _selectedIndex = index;
     });
   }
+
+  CustomTopNav _topNav() =>
+      CustomTopNav(onLogoTap: showHome, onSearchTap: showCatalogue);
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +44,7 @@ class _MyHomePageState extends State<MyHomePage> {
         index: _selectedIndex,
         children: [
           _buildHome(),
-          const ItemsPage(),
+          ItemsPage(topNav: _topNav()),
           WantedBoardPage(
             api: widget.wantedApi,
             onHomeTap: () => _selectTab(0),
@@ -51,6 +56,7 @@ class _MyHomePageState extends State<MyHomePage> {
         decoration: const BoxDecoration(gradient: AppColors.gradient),
         child: NavigationBar(
           backgroundColor: Colors.transparent,
+          indicatorColor: AppColors.text.withValues(alpha: .18),
           elevation: 0,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
           selectedIndex: _selectedIndex,
@@ -99,93 +105,14 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Widget _buildHome() {
-    final session = AppSessionScope.of(context);
-    final profile = session.profile ?? const <String, dynamic>{};
-    final fallbackName =
-        '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'.trim();
-    final accountName = profile['name']?.toString() ?? fallbackName;
-
     return Column(
       children: [
-        CustomTopNav(onLogoTap: () => _selectTab(0)),
+        _topNav(),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Give good things another love.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 24),
-
-                  if (session.isAuthenticated) ...[
-                    Text(
-                      'Signed in${accountName.isEmpty ? '' : ' as $accountName'}',
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  FilledButton.icon(
-                    onPressed: () => _selectTab(2),
-                    icon: const Icon(Icons.push_pin_outlined),
-                    label: const Text('Wanted Board'),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: () => _selectTab(1),
-                    icon: const Icon(Icons.storefront_outlined),
-                    label: const Text('Catalogue'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => _selectTab(3),
-                    icon: const Icon(Icons.person_outline),
-                    label: const Text('Account & Profile'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const TransactionPage(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.receipt_long),
-                    label: const Text('My Transactions'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const MatchingPage(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.punch_clock),
-                    label: const Text('Item Matching'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ItemsPage()),
-                      );
-                    },
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    label: const Text('Items'),
-                  ),
-                ],
-              ),
-            ),
+          child: HomePage(
+            wantedApi: widget.wantedApi,
+            onCatalogue: () => _selectTab(1),
+            onWantedBoard: () => _selectTab(2),
           ),
         ),
       ],

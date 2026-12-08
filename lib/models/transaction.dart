@@ -47,10 +47,7 @@ class Transaction {
       orderId: json['order_id'] ?? '',
       itemName: json['item_name'] ?? '',
       quantity: json['quantity'] ?? 0,
-      totalAmount: double.tryParse(
-            json['total_amount'].toString(),
-          ) ??
-          0.0,
+      totalAmount: double.tryParse(json['total_amount'].toString()) ?? 0.0,
       paymentMethod: json['payment_method'] ?? '',
       paymentStatus: json['payment_status'] ?? '',
       transactionStatus: json['transaction_status'] ?? '',
