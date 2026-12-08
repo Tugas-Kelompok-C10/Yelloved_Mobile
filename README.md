@@ -124,17 +124,17 @@ Pastikan perangkat telah memiliki:
 
 ### Menjalankan aplikasi mobile dengan backend DRF
 
-Modul Account & Profile memakai endpoint JSON berikut sebagai default:
+Route autentikasi yang terdaftar pada Django saat ini:
 
-- `POST /account/api/mobile/register/` dengan `first_name`, `email`, dan `password`.
-- `POST /account/api/mobile/login/` dengan `email` dan `password`; respons DRF mengembalikan `token`.
-- `GET` dan `PATCH /account/api/mobile/profile/` memakai `Authorization: Token <token>`.
-- `POST /account/api/mobile/logout/` menghapus token pada server.
-- Token login disimpan di sesi aplikasi dan dipakai bersama oleh Account & Profile serta Transactions. Sesi hilang saat aplikasi ditutup.
+- `POST /account/api/login/` dengan `username` dan `password` mengembalikan token serta data user.
+- `POST /wanted-post/api/auth/logout/` menghapus token pada server.
+- Token login dipakai oleh Wanted Board dan disimpan juga untuk request Transactions.
+
+Kode untuk endpoint `/account/api/mobile/` ada di `account_profile/mobile_api.py`, tetapi route-nya belum didaftarkan di `account_profile/urls.py` pada repository web saat ini. Karena itu, pendaftaran, profil lengkap, foto, alamat, metode pembayaran, dan ganti password dari Flutter memerlukan route backend tersebut sebelum bisa berfungsi. Login tetap dapat memakai data user dari respons login meskipun endpoint profil belum tersedia.
 - Transactions memakai `GET /transactions/api/` dan mengirim token yang sama. Override path dengan `API_TRANSACTIONS_PATH` jika backend memakai URL berbeda.
 - Kartu aktivitas di profil membuka halaman Items, Wanted Board, dan Transactions. Items dan Wanted Board saat ini masih berupa UI, belum mengambil data DRF.
 
-Alamat default API adalah `https://cindy-olivia-yelloved.pws.cs.ui.ac.id`, sama dengan website Yelloved. Jalankan Flutter seperti biasa untuk memakai URL tersebut:
+Alamat default API adalah `https://cindy-olivia-yelloved.pws.cs.ui.ac.id`. Jalankan Flutter seperti biasa untuk memakai URL tersebut:
 
 ```bash
 flutter run
@@ -154,19 +154,23 @@ Lalu, untuk Android Emulator, jalankan Flutter dari folder mobile dengan alamat 
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
 
-Path default bisa dioverride jika URL backend berbeda:
+Untuk Flutter Web di komputer yang sama dengan Django, gunakan alamat backend lokal:
+
+```bash
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
+```
+
+Path API bisa dioverride setelah route yang sesuai tersedia di backend:
 
 ```bash
 flutter run \
   --dart-define=API_BASE_URL=http://10.0.2.2:8000 \
-  --dart-define=API_REGISTER_PATH=/account/api/mobile/register/ \
-  --dart-define=API_LOGIN_PATH=/account/api/mobile/login/ \
-  --dart-define=API_PROFILE_PATH=/account/api/mobile/profile/ \
-  --dart-define=API_LOGOUT_PATH=/account/api/mobile/logout/ \
+  --dart-define=API_LOGIN_PATH=/account/api/login/ \
+  --dart-define=API_LOGOUT_PATH=/wanted-post/api/auth/logout/ \
   --dart-define=API_TRANSACTIONS_PATH=/transactions/api/
 ```
 
-Endpoint Account & Profile dan daftar transaksi menggunakan token DRF. Backend lokal perlu meng-install dependency dan menjalankan migrasi token. Perubahan endpoint DRF juga perlu di-deploy ke website sebelum tersedia di URL publik. Token hanya disimpan selama aplikasi berjalan. Untuk Chrome/iOS atau perangkat fisik saat memakai backend lokal, gunakan URL backend yang dapat dijangkau platform tersebut.
+Endpoint yang menerima token memerlukan migrasi Django authtoken pada backend lokal. Perubahan route Django juga perlu di-deploy sebelum tersedia di URL publik. Untuk Chrome/iOS atau perangkat fisik saat memakai backend lokal, gunakan URL backend yang dapat dijangkau platform tersebut.
 
 
 

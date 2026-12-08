@@ -42,6 +42,20 @@ class WantedPost {
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'description': description,
+    'category': category,
+    'budget': budget,
+    'location': location,
+    'requester': requester,
+    'requester_username': requesterUsername,
+    'status': status,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt.toIso8601String(),
+  };
 }
 
 /// Response for GET /wanted-post/api/?page=1.
@@ -68,6 +82,13 @@ class WantedPostPage {
           .toList(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'count': count,
+    'next': next,
+    'previous': previous,
+    'results': results.map((post) => post.toJson()).toList(),
+  };
 }
 
 class WantedCategory {
