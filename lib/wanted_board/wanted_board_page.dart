@@ -879,44 +879,54 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                   final width = constraints.maxWidth;
                   final columns = width < 900 ? 2 : 4;
                   const crossAxisSpacing = 20.0;
-                  const cardHeight = 210.0;
+                  final cardHeight =
+                      242.0 * MediaQuery.textScalerOf(context).scale(1);
                   final cardWidth =
                       (width - crossAxisSpacing * (columns - 1)) / columns;
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: posts.isEmpty ? 1 : posts.length,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: columns,
-                          crossAxisSpacing: crossAxisSpacing,
-                          mainAxisSpacing: 32,
-                          childAspectRatio: cardWidth / cardHeight,
+                      if (posts.isEmpty)
+                        SizedBox(
+                          width: double.infinity,
+                          height: cardHeight,
+                          child: const _EmptyBoardNote(),
+                        )
+                      else
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: posts.length,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                crossAxisSpacing: crossAxisSpacing,
+                                mainAxisSpacing: 32,
+                                childAspectRatio: cardWidth / cardHeight,
+                              ),
+                          itemBuilder: (context, index) {
+                            final post = posts[index];
+                            final isOwner = _isOwnedPost(post);
+                            return _WantedCard(
+                              post: post,
+                              noteIndex: index,
+                              isOwner: isOwner,
+                              onTap: () => _openPostDetail(
+                                post,
+                                feedbackContext: context,
+                              ),
+                              onPrimaryAction: isOwner
+                                  ? () => _openPostDetail(
+                                      post,
+                                      feedbackContext: context,
+                                    )
+                                  : () => _showOfferForm(
+                                      post,
+                                      feedbackContext: context,
+                                    ),
+                            );
+                          },
                         ),
-                        itemBuilder: (context, index) {
-                          if (posts.isEmpty) return const _EmptyBoardNote();
-                          final post = posts[index];
-                          final isOwner = _isOwnedPost(post);
-                          return _WantedCard(
-                            post: post,
-                            noteIndex: index,
-                            isOwner: isOwner,
-                            onTap: () =>
-                                _openPostDetail(post, feedbackContext: context),
-                            onPrimaryAction: isOwner
-                                ? () => _openPostDetail(
-                                    post,
-                                    feedbackContext: context,
-                                  )
-                                : () => _showOfferForm(
-                                    post,
-                                    feedbackContext: context,
-                                  ),
-                          );
-                        },
-                      ),
                       const SizedBox(height: 32),
                       SizedBox(
                         width: double.infinity,
@@ -1653,6 +1663,7 @@ class _WantedCardState extends State<_WantedCard> {
 
   @override
   Widget build(BuildContext context) {
+    final titleHeight = MediaQuery.textScalerOf(context).scale(18) * 2.6;
     final noteColor = widget.noteIndex.isEven
         ? AppColors.text
         : AppColors.lightBlue;
@@ -1695,19 +1706,27 @@ class _WantedCardState extends State<_WantedCard> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              widget.post.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.violet,
-                                  ),
+                          SizedBox(
+                            height: titleHeight,
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: Tooltip(
+                                message: widget.post.title,
+                                child: Text(
+                                  widget.post.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.violet,
+                                      ),
+                                ),
+                              ),
                             ),
                           ),
+                          const Spacer(),
                           Text(
                             'MAX BUDGET',
                             style: Theme.of(context).textTheme.labelSmall

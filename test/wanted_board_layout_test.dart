@@ -38,6 +38,7 @@ void main() {
   late AppSession session;
   late WantedApi api;
   late int totalCount;
+  String? firstPostTitle;
   late List<int> requestedPages;
   late List<String> requestedSearches;
   late bool networkAvailable;
@@ -68,6 +69,7 @@ void main() {
       ..signIn(token: 'test-token', usesTokenAuth: true)
       ..updateProfile({'id': 1, 'username': 'Cindy'});
     totalCount = 2;
+    firstPostTitle = null;
     requestedPages = [];
     requestedSearches = [];
     networkAvailable = true;
@@ -108,7 +110,9 @@ void main() {
           final postId = 'wanted-${index + 1}';
           return {
             ..._post(id: postId, requester: index == 0 ? 1 : 2),
-            'title': 'Post ${index + 1}',
+            'title': index == 0 && firstPostTitle != null
+                ? firstPostTitle
+                : 'Post ${index + 1}',
           };
         }).where((post) => !deletedPostIds.contains(post['id'])).toList();
         final results = remainingPosts.skip(start).take(12).toList();
@@ -152,6 +156,26 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  for (final size in [
+    const Size(320, 720),
+    const Size(390, 844),
+    const Size(768, 1024),
+  ]) {
+    testWidgets('Long card title stays above budget at $size', (tester) async {
+      firstPostTitle = 'Chanel Coco Noir Eau De Parfum Intense 100 ml';
+      await pumpBoard(tester, size: size);
+      final title = find.text(firstPostTitle!);
+      final titleWidget = tester.widget<Text>(title);
+      expect(titleWidget.maxLines, 2);
+      expect(titleWidget.overflow, TextOverflow.ellipsis);
+      expect(
+        tester.getBottomLeft(title).dy,
+        lessThan(tester.getTopLeft(find.text('MAX BUDGET').first).dy),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Shows at most 12 posts and loads the selected page', (
     tester,
@@ -328,6 +352,29 @@ void main() {
     expect(tester.getSize(pinCard).width, greaterThan(300));
     expect(tester.takeException(), isNull);
   });
+
+  for (final size in [
+    const Size(390, 844),
+    const Size(768, 1024),
+    const Size(1280, 900),
+  ]) {
+    testWidgets('Empty board message spans and centers across $size', (
+      tester,
+    ) async {
+      totalCount = 0;
+      await pumpBoard(tester, size: size);
+      final message = find.text(
+        'No wanted posts yet.\nBe the first to pin one!',
+      );
+      final pinCard = find.widgetWithText(OutlinedButton, 'Pin yours here');
+      expect(message, findsOneWidget);
+      expect(
+        tester.getCenter(message).dx,
+        closeTo(tester.getCenter(pinCard).dx, 1),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Create form scrolls when keyboard reduces phone height', (
     tester,
