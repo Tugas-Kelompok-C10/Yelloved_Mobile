@@ -219,6 +219,7 @@ class _WantedPostDetailPageState extends State<WantedPostDetailPage> {
             border: Border(top: BorderSide(color: AppColors.border)),
           ),
           child: Center(
+            heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1280),
               child: Row(
