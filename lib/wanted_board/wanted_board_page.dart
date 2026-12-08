@@ -165,25 +165,136 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     WantedPost post, {
     required BuildContext feedbackContext,
   }) async {
-    await Navigator.of(feedbackContext, rootNavigator: true).push<void>(
-      MaterialPageRoute<void>(
-        builder: (detailContext) => WantedPostDetailPage(
-          post: post,
-          onHomeTap: () {
-            Navigator.of(
-              detailContext,
-              rootNavigator: true,
-            ).popUntil((route) => route.isFirst);
-            widget.onHomeTap?.call();
-          },
-          onMessageTap: () => Navigator.push<void>(
-            detailContext,
-            MaterialPageRoute<void>(builder: (_) => const ChatPage()),
+    final isOwner = _isOwnedPost(post);
+    final deleted = await Navigator.of(feedbackContext, rootNavigator: true)
+        .push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (detailContext) => WantedPostDetailPage(
+              post: post,
+              isOwner: isOwner,
+              onHomeTap: () {
+                Navigator.of(
+                  detailContext,
+                  rootNavigator: true,
+                ).popUntil((route) => route.isFirst);
+                widget.onHomeTap?.call();
+              },
+              onMessageTap: isOwner
+                  ? null
+                  : () => Navigator.push<void>(
+                      detailContext,
+                      MaterialPageRoute<void>(builder: (_) => const ChatPage()),
+                    ),
+              onOffer: isOwner
+                  ? null
+                  : () => _showOfferForm(post, feedbackContext: detailContext),
+              onEdit: isOwner
+                  ? (current) =>
+                        _showEditForm(current, feedbackContext: detailContext)
+                  : null,
+              onDelete: isOwner
+                  ? (current) => _deleteWantedPost(
+                      current,
+                      feedbackContext: detailContext,
+                    )
+                  : null,
+            ),
           ),
-          onOffer: () => _showOfferForm(post, feedbackContext: detailContext),
-        ),
+        );
+    if (isOwner && mounted) {
+      setState(() => _postsFuture = _loadPosts());
+      if (deleted == true) _showInfo('Wanted post deleted.');
+    }
+  }
+
+  bool _isOwnedPost(WantedPost post) {
+    final profile = AppSessionScope.of(context).profile;
+    if (profile == null) return false;
+    final rawId = profile['id'] ?? profile['user_id'];
+    final currentUserId = int.tryParse(rawId?.toString() ?? '');
+    if (currentUserId != null) return currentUserId == post.requester;
+    final username = profile['username']?.toString().trim().toLowerCase();
+    return username != null &&
+        username.isNotEmpty &&
+        username == post.requesterUsername.trim().toLowerCase();
+  }
+
+  Future<WantedPost?> _showEditForm(
+    WantedPost post, {
+    required BuildContext feedbackContext,
+  }) async {
+    final session = AppSessionScope.of(context);
+    if (!session.isAuthenticated) {
+      await _showLoginRequired(action: 'mengedit wanted post');
+      return null;
+    }
+    final updated = await showModalBottomSheet<WantedPost>(
+      context: feedbackContext,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.lightYellow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _WantedPostEditForm(
+        api: _api!,
+        post: post,
+        onLoginRequired: () async {
+          if (!mounted) return;
+          session.signOut();
+          await _showLoginRequired(action: 'mengedit wanted post');
+        },
       ),
     );
+    if (updated != null && mounted && feedbackContext.mounted) {
+      ScaffoldMessenger.of(feedbackContext)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Wanted post updated.')));
+    }
+    return updated;
+  }
+
+  Future<bool> _deleteWantedPost(
+    WantedPost post, {
+    required BuildContext feedbackContext,
+  }) async {
+    final confirm = await showDialog<bool>(
+      context: feedbackContext,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.lightYellow,
+        title: const Text('Delete wanted post?'),
+        content: Text(
+          '“${post.title}” will be permanently deleted. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return false;
+    try {
+      await _api!.deleteWanted(post.id);
+      return true;
+    } catch (error) {
+      if (!mounted) return false;
+      if (error is WantedApiException &&
+          (error.statusCode == 401 || error.statusCode == 403)) {
+        AppSessionScope.of(context).signOut();
+        await _showLoginRequired(action: 'menghapus wanted post');
+      } else if (feedbackContext.mounted) {
+        ScaffoldMessenger.of(feedbackContext)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+      return false;
+    }
   }
 
   Future<void> _showOfferForm(
@@ -264,137 +375,170 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   }
 
   Widget _buildContent(List<WantedPost> posts) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Wanted Board',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    "Can't find what you're looking for? Pin it on the board!",
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: 12,
-                      height: 1.2,
-                      fontWeight: FontWeight.w400,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final contentWidth = constraints.maxWidth.clamp(0.0, 1280.0).toDouble();
+        return Center(
+          child: SizedBox(
+            width: contentWidth,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Wanted Board',
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            "Can't find what you're looking for? Pin it on the board!",
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  fontSize: 12,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox.square(
-              dimension: 52,
-              child: FilledButton(
-                onPressed: _checkingCreateAccess ? null : _showCreateForm,
-                style: FilledButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-                child: _checkingCreateAccess
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.push_pin_outlined, size: 24),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                onSubmitted: _submitSearch,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: AppColors.lightPaper,
-                  hintText: 'Find a wanted post...',
-                  prefixIcon: const Icon(Icons.search, color: AppColors.violet),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                    borderSide: const BorderSide(color: AppColors.violet),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                    borderSide: const BorderSide(color: AppColors.violet),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                    borderSide: const BorderSide(
-                      color: AppColors.violet,
-                      width: 2,
+                    const SizedBox(width: 12),
+                    SizedBox.square(
+                      dimension: 52,
+                      child: FilledButton(
+                        onPressed: _checkingCreateAccess
+                            ? null
+                            : _showCreateForm,
+                        style: FilledButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                        child: _checkingCreateAccess
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.push_pin_outlined, size: 24),
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: _submitSearch,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: AppColors.lightPaper,
+                          hintText: 'Find a wanted post...',
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: AppColors.violet,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppSizes.radiusPill,
+                            ),
+                            borderSide: const BorderSide(
+                              color: AppColors.violet,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppSizes.radiusPill,
+                            ),
+                            borderSide: const BorderSide(
+                              color: AppColors.violet,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppSizes.radiusPill,
+                            ),
+                            borderSide: const BorderSide(
+                              color: AppColors.violet,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: _sort == ''
+                          ? 'Sort by budget'
+                          : _sort == 'budget_asc'
+                          ? 'Budget: low to high'
+                          : 'Budget: high to low',
+                      onPressed: _toggleSort,
+                      icon: const Icon(Icons.swap_vert),
+                      style: IconButton.styleFrom(
+                        foregroundColor: AppColors.violet,
+                        backgroundColor: AppColors.lightPaper,
+                        side: const BorderSide(color: AppColors.violet),
+                        fixedSize: const Size(54, 54),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _categories.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final category = _categories[index];
+                      final selected = _category == category.value;
+                      return ChoiceChip(
+                        label: Text(category.label),
+                        selected: selected,
+                        onSelected: (_) => _selectCategory(category.value),
+                        showCheckmark: false,
+                        backgroundColor: AppColors.lightPaper,
+                        selectedColor: AppColors.violet,
+                        side: const BorderSide(color: AppColors.violet),
+                        shape: const StadiumBorder(),
+                        labelStyle: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: selected
+                                  ? AppColors.text
+                                  : AppColors.violet,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      );
+                    },
                   ),
                 ),
-              ),
+                const SizedBox(height: 16),
+                _buildBoard(posts),
+                const SizedBox(height: 20),
+              ],
             ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: _sort == ''
-                  ? 'Sort by budget'
-                  : _sort == 'budget_asc'
-                  ? 'Budget: low to high'
-                  : 'Budget: high to low',
-              onPressed: _toggleSort,
-              icon: const Icon(Icons.swap_vert),
-              style: IconButton.styleFrom(
-                foregroundColor: AppColors.violet,
-                backgroundColor: AppColors.lightPaper,
-                side: const BorderSide(color: AppColors.violet),
-                fixedSize: const Size(54, 54),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 38,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _categories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final category = _categories[index];
-              final selected = _category == category.value;
-              return ChoiceChip(
-                label: Text(category.label),
-                selected: selected,
-                onSelected: (_) => _selectCategory(category.value),
-                showCheckmark: false,
-                backgroundColor: AppColors.lightPaper,
-                selectedColor: AppColors.violet,
-                side: const BorderSide(color: AppColors.violet),
-                shape: const StadiumBorder(),
-                labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: selected ? AppColors.text : AppColors.violet,
-                  fontWeight: FontWeight.w600,
-                ),
-              );
-            },
           ),
-        ),
-        const SizedBox(height: 16),
-        _buildBoard(posts),
-        const SizedBox(height: 20),
-      ],
+        );
+      },
     );
   }
 
@@ -421,33 +565,54 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
             painter: const _BoardTexturePainter(),
             child: Padding(
               padding: const EdgeInsets.all(8),
-              child: GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: (posts.isEmpty ? 1 : posts.length) + 1,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 18,
-                  mainAxisSpacing: 32,
-                  childAspectRatio: .75,
-                ),
-                itemBuilder: (context, index) =>
-                    index == (posts.isEmpty ? 1 : posts.length)
-                    ? _PinInvitation(onTap: _showCreateForm)
-                    : posts.isEmpty
-                    ? const _EmptyBoardNote()
-                    : _WantedCard(
-                        post: posts[index],
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final columns = width < 420
+                      ? 1
+                      : width < 900
+                      ? 2
+                      : 4;
+                  const crossAxisSpacing = 20.0;
+                  const cardHeight = 210.0;
+                  final cardWidth =
+                      (width - crossAxisSpacing * (columns - 1)) / columns;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: (posts.isEmpty ? 1 : posts.length) + 1,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: crossAxisSpacing,
+                      mainAxisSpacing: 32,
+                      childAspectRatio: cardWidth / cardHeight,
+                    ),
+                    itemBuilder: (context, index) {
+                      if (index == (posts.isEmpty ? 1 : posts.length)) {
+                        return _PinInvitation(onTap: _showCreateForm);
+                      }
+                      if (posts.isEmpty) return const _EmptyBoardNote();
+                      final post = posts[index];
+                      final isOwner = _isOwnedPost(post);
+                      return _WantedCard(
+                        post: post,
                         noteIndex: index,
-                        onTap: () => _openPostDetail(
-                          posts[index],
-                          feedbackContext: context,
-                        ),
-                        onOffer: () => _showOfferForm(
-                          posts[index],
-                          feedbackContext: context,
-                        ),
-                      ),
+                        isOwner: isOwner,
+                        onTap: () =>
+                            _openPostDetail(post, feedbackContext: context),
+                        onPrimaryAction: isOwner
+                            ? () => _openPostDetail(
+                                post,
+                                feedbackContext: context,
+                              )
+                            : () => _showOfferForm(
+                                post,
+                                feedbackContext: context,
+                              ),
+                      );
+                    },
+                  );
+                },
               ),
             ),
           ),
@@ -809,18 +974,256 @@ class _WantedPostFormState extends State<_WantedPostForm> {
   }
 }
 
+class _WantedPostEditForm extends StatefulWidget {
+  const _WantedPostEditForm({
+    required this.api,
+    required this.post,
+    required this.onLoginRequired,
+  });
+
+  final WantedApi api;
+  final WantedPost post;
+  final Future<void> Function() onLoginRequired;
+
+  @override
+  State<_WantedPostEditForm> createState() => _WantedPostEditFormState();
+}
+
+class _WantedPostEditFormState extends State<_WantedPostEditForm> {
+  static const _categories = <({String value, String label})>[
+    (value: 'fashion', label: 'Fashion'),
+    (value: 'books', label: 'Books & Study'),
+    (value: 'electronics', label: 'Electronics'),
+    (value: 'home', label: 'Home & Living'),
+    (value: 'skincare', label: 'Skincare'),
+    (value: 'kitchen_houseware', label: 'Kitchen & Houseware'),
+    (value: 'other', label: 'Other'),
+  ];
+
+  final _formKey = GlobalKey<FormState>();
+  late final _title = TextEditingController(text: widget.post.title);
+  late final _description = TextEditingController(
+    text: widget.post.description,
+  );
+  late final _budget = TextEditingController(text: widget.post.budget ?? '');
+  late final _location = TextEditingController(text: widget.post.location);
+  late String _category = widget.post.category;
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    _budget.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _submitting = true);
+    try {
+      final title = _title.text.trim();
+      final description = _description.text.trim();
+      final budget = _budget.text.trim();
+      final location = _location.text.trim();
+      final updated = await widget.api.updateWanted(
+        widget.post.id,
+        revision: widget.post.updatedAt,
+        title: title == widget.post.title ? null : title,
+        description: description == widget.post.description
+            ? null
+            : description,
+        budget: budget == widget.post.budget ? null : budget,
+        category: _category == widget.post.category ? null : _category,
+        location: location == widget.post.location ? null : location,
+      );
+      if (mounted) Navigator.pop(context, updated);
+    } catch (error) {
+      if (error is WantedApiException &&
+          (error.statusCode == 401 || error.statusCode == 403)) {
+        await widget.onLoginRequired();
+        if (mounted) Navigator.pop(context);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final categories = _categories.any((item) => item.value == _category)
+        ? _categories
+        : [..._categories, (value: _category, label: _category)];
+    return SafeArea(
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 150),
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .9,
+          ),
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Edit wanted post',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _submitting
+                            ? null
+                            : () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  _editField(
+                    _title,
+                    'Item you are looking for *',
+                    requiredField: true,
+                    maxLength: 50,
+                  ),
+                  _editField(
+                    _description,
+                    'What do you need? *',
+                    requiredField: true,
+                    maxLength: 500,
+                    maxLines: 4,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _category,
+                      decoration: const InputDecoration(
+                        labelText: 'Category *',
+                      ),
+                      items: categories
+                          .map(
+                            (item) => DropdownMenuItem(
+                              value: item.value,
+                              child: Text(item.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: _submitting
+                          ? null
+                          : (value) {
+                              if (value != null) {
+                                setState(() => _category = value);
+                              }
+                            },
+                    ),
+                  ),
+                  _editField(
+                    _budget,
+                    'Maximum budget (Rp) *',
+                    requiredField: true,
+                    numericOnly: true,
+                    maxLength: 12,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: false,
+                    ),
+                  ),
+                  _editField(
+                    _location,
+                    'Preferred meetup location',
+                    maxLength: 120,
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: _submitting
+                            ? null
+                            : () => Navigator.pop(context),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _submitting ? null : _submit,
+                        child: _submitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Save changes'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _editField(
+    TextEditingController controller,
+    String label, {
+    bool requiredField = false,
+    bool numericOnly = false,
+    int? maxLength,
+    int maxLines = 1,
+    TextInputType? keyboardType,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: TextFormField(
+      controller: controller,
+      maxLength: maxLength,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      inputFormatters: numericOnly
+          ? [FilteringTextInputFormatter.digitsOnly]
+          : null,
+      decoration: InputDecoration(labelText: label),
+      validator: (value) {
+        final text = value?.trim() ?? '';
+        if (requiredField && text.isEmpty) return 'This field is required.';
+        if (numericOnly &&
+            (!RegExp(r'^\d+$').hasMatch(text) || int.tryParse(text) == 0)) {
+          return 'Enter a valid amount using digits only.';
+        }
+        return null;
+      },
+    ),
+  );
+}
+
 class _WantedCard extends StatefulWidget {
   const _WantedCard({
     required this.post,
     required this.noteIndex,
+    required this.isOwner,
     required this.onTap,
-    required this.onOffer,
+    required this.onPrimaryAction,
   });
 
   final WantedPost post;
   final int noteIndex;
+  final bool isOwner;
   final VoidCallback onTap;
-  final VoidCallback onOffer;
+  final VoidCallback onPrimaryAction;
 
   @override
   State<_WantedCard> createState() => _WantedCardState();
@@ -929,7 +1332,7 @@ class _WantedCardState extends State<_WantedCard> {
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton(
-                              onPressed: widget.onOffer,
+                              onPressed: widget.onPrimaryAction,
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.violet,
                                 foregroundColor: AppColors.text,
@@ -941,7 +1344,9 @@ class _WantedCardState extends State<_WantedCard> {
                                     .labelLarge
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
-                              child: const Text('I have it!'),
+                              child: Text(
+                                widget.isOwner ? 'Manage post' : 'I have it!',
+                              ),
                             ),
                           ),
                         ],
@@ -966,6 +1371,35 @@ class _WantedCardState extends State<_WantedCard> {
                                         ? AppColors.blue
                                         : AppColors.text)
                                     .withValues(alpha: .88),
+                          ),
+                        ),
+                      ),
+                    if (widget.isOwner)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Transform.rotate(
+                          angle: .08,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: AppColors.violet,
+                                style: BorderStyle.solid,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'YOURS!',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: AppColors.violet,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
                           ),
                         ),
                       ),
