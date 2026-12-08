@@ -5,15 +5,9 @@ import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 class WantedPostDetailPage extends StatelessWidget {
-  const WantedPostDetailPage({
-    super.key,
-    required this.post,
-    required this.onOffer,
-    this.onHomeTap,
-  });
+  const WantedPostDetailPage({super.key, required this.post, this.onHomeTap});
 
   final WantedPost post;
-  final VoidCallback onOffer;
   final VoidCallback? onHomeTap;
 
   @override
@@ -167,30 +161,6 @@ class WantedPostDetailPage extends StatelessWidget {
             ),
           ),
         ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: const BoxDecoration(
-            color: AppColors.paper,
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: FilledButton.icon(
-                  onPressed: onOffer,
-                  icon: const Icon(Icons.push_pin_outlined),
-                  label: const Text('I have it!'),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
