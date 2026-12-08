@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_offer_form.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_page_cache.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
 import 'package:yelloved_mobile/widgets/login_required_dialog.dart';
@@ -33,6 +35,10 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   String _sort = '';
   int _currentPage = 1;
   bool _checkingCreateAccess = false;
+  bool _showingCachedPosts = false;
+  bool _refreshingCachedPosts = false;
+  int _loadGeneration = 0;
+  final _pageCache = WantedPageCache();
 
   static const _pageSize = 12;
 
@@ -63,13 +69,116 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     super.dispose();
   }
 
-  Future<WantedPostPage> _loadPage() {
-    return _api!.fetchWantedPage(
-      page: _currentPage,
-      search: _search,
-      category: _category,
-      sort: _sort,
+  Future<WantedPostPage> _loadPage() async {
+    final generation = ++_loadGeneration;
+    final page = _currentPage;
+    final search = _search;
+    final category = _category;
+    final sort = _sort;
+    WantedPostPage? cachedPage;
+    try {
+      cachedPage = await _pageCache.read(
+        page: page,
+        search: search,
+        category: category,
+        sort: sort,
+      );
+    } catch (_) {
+      // Cache access is optional; continue to the API if storage is unavailable.
+    }
+    if (cachedPage != null) {
+      if (mounted) {
+        setState(() {
+          _showingCachedPosts = true;
+          _refreshingCachedPosts = true;
+        });
+      }
+      unawaited(
+        _refreshCachedPage(
+          generation: generation,
+          page: page,
+          search: search,
+          category: category,
+          sort: sort,
+        ),
+      );
+      return cachedPage;
+    }
+
+    final result = await _api!.fetchWantedPage(
+      page: page,
+      search: search,
+      category: category,
+      sort: sort,
     );
+    await _writePageCache(
+      page: page,
+      search: search,
+      category: category,
+      sort: sort,
+      result: result,
+    );
+    if (mounted && generation == _loadGeneration) {
+      setState(() {
+        _showingCachedPosts = false;
+        _refreshingCachedPosts = false;
+      });
+    }
+    return result;
+  }
+
+  Future<void> _refreshCachedPage({
+    required int generation,
+    required int page,
+    required String search,
+    required String category,
+    required String sort,
+  }) async {
+    try {
+      final result = await _api!.fetchWantedPage(
+        page: page,
+        search: search,
+        category: category,
+        sort: sort,
+      );
+      await _writePageCache(
+        page: page,
+        search: search,
+        category: category,
+        sort: sort,
+        result: result,
+      );
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _showingCachedPosts = false;
+        _refreshingCachedPosts = false;
+        _postsFuture = Future.value(result);
+      });
+    } catch (_) {
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _refreshingCachedPosts = false);
+      }
+    }
+  }
+
+  Future<void> _writePageCache({
+    required int page,
+    required String search,
+    required String category,
+    required String sort,
+    required WantedPostPage result,
+  }) async {
+    try {
+      await _pageCache.write(
+        page: page,
+        search: search,
+        category: category,
+        sort: sort,
+        value: result,
+      );
+    } catch (_) {
+      // Cache failures should never prevent fresh API data from rendering.
+    }
   }
 
   Future<void> _refresh() async {
@@ -461,6 +570,28 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                     ),
                   ],
                 ),
+                if (_showingCachedPosts) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.lightBlue,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _refreshingCachedPosts
+                          ? 'Showing saved posts while checking for updates.'
+                          : 'Offline mode — showing saved posts.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.violet,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Row(
                   children: [

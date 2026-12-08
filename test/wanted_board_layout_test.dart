@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
@@ -36,6 +37,7 @@ void main() {
   late WantedApi api;
   late int totalCount;
   late List<int> requestedPages;
+  late bool networkAvailable;
 
   Future<void> pumpBoard(WidgetTester tester, {required Size size}) async {
     tester.view.devicePixelRatio = 1;
@@ -56,15 +58,20 @@ void main() {
   }
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     session = AppSession()
       ..signIn(token: 'test-token', usesTokenAuth: true)
       ..updateProfile({'id': 1, 'username': 'Cindy'});
     totalCount = 2;
     requestedPages = [];
+    networkAvailable = true;
     api = WantedApi(
       session: session,
       baseUrl: 'https://example.com',
       client: MockClient((request) async {
+        if (!networkAvailable) {
+          throw http.ClientException('No network connection.');
+        }
         if (request.url.path.endsWith('/create-options/')) {
           return _json({
             'creation_token': 'create-token',
@@ -150,6 +157,21 @@ void main() {
     expect(find.text('Post 13'), findsOneWidget);
     expect(find.text('Post 24'), findsOneWidget);
     expect(find.text('Post 12'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Shows cached posts when the API is offline', (tester) async {
+    await pumpBoard(tester, size: const Size(390, 844));
+    expect(find.text('Post 1'), findsOneWidget);
+
+    networkAvailable = false;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await pumpBoard(tester, size: const Size(390, 844));
+
+    expect(find.text('Post 1'), findsOneWidget);
+    expect(find.text('Offline mode — showing saved posts.'), findsOneWidget);
+    expect(find.text('Unable to load wanted posts.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
