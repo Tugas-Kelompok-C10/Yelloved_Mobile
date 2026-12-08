@@ -124,6 +124,7 @@ void main() {
       expect(find.byType(ItemDetailPage), findsOneWidget);
       expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Hapus'), findsOneWidget);
+      expect(find.byTooltip('Add to cart'), findsNothing);
 
       session.signIn(token: 'other', usesTokenAuth: true);
       await tester.pumpAndSettle();

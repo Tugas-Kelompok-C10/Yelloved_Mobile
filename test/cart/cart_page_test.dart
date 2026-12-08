@@ -71,6 +71,29 @@ FilledButton _checkoutButton(WidgetTester tester, int count) =>
     );
 
 void main() {
+  test('Direct COD sends a listing ID without cart entry IDs', () async {
+    final api = CartApi(
+      baseUrl: 'https://example.test',
+      client: MockClient((request) async {
+        expect(request.url.path, '/transactions/api/checkout/cod/');
+        final data = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(data['item_id'], 42);
+        expect(data.containsKey('cart_item_ids'), isFalse);
+        return http.Response('{"order_id":"COD-ORDER"}', 201);
+      }),
+    );
+    addTearDown(api.close);
+    expect(
+      await api.checkoutCod(
+        authorization: 'Token test',
+        itemId: 42,
+        meetingLocation: 'Campus',
+        meetingTime: DateTime.utc(2027, 1, 1),
+      ),
+      'COD-ORDER',
+    );
+  });
+
   for (final width in [360.0, 390.0]) {
     testWidgets('cart selection, totals and removal fit ${width.toInt()} px', (
       tester,
