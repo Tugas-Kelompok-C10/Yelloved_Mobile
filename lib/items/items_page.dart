@@ -182,12 +182,28 @@ class _ItemsPageState extends State<ItemsPage> {
                       children: [
                         const _CatalogueIntro(),
                         const SizedBox(height: 22),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Catalogue',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Catalogue',
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              FilledButton.icon(
+                                onPressed: _openCreate,
+                                icon: const Icon(Icons.add),
+                                label: const Text('List your item'),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
