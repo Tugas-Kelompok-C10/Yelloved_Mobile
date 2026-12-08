@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:yelloved_mobile/core/account_profile_action.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
-import 'package:yelloved_mobile/theme/app_assets.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
+import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 import 'catalogue_api.dart';
 import 'catalogue_filters.dart';
@@ -19,9 +18,10 @@ const _muted = Color(0xFF655067);
 const _gap = 12.0;
 
 class ItemsPage extends StatefulWidget {
-  const ItemsPage({super.key, this.api});
+  const ItemsPage({super.key, this.api, this.topNav});
 
   final CatalogueApi? api;
+  final PreferredSizeWidget? topNav;
 
   @override
   State<ItemsPage> createState() => _ItemsPageState();
@@ -158,19 +158,7 @@ class _ItemsPageState extends State<ItemsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        toolbarHeight: 64,
-        title: Image.asset(
-          AppAssets.logo,
-          width: 48,
-          height: 40,
-          fit: BoxFit.contain,
-          semanticLabel: 'Yelloved',
-        ),
-        actions: const [AccountProfileAction()],
-      ),
+      appBar: widget.topNav ?? const CustomTopNav(),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(

@@ -117,7 +117,8 @@ void main() {
 
     await tester.pumpWidget(_catalogue(api));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Account'), findsOneWidget);
+    expect(find.byTooltip('Cart'), findsOneWidget);
+    expect(find.byTooltip('Chats'), findsOneWidget);
     expect(find.text('Unable to load items.'), findsOneWidget);
     expect(find.byType(Card), findsNothing);
 
