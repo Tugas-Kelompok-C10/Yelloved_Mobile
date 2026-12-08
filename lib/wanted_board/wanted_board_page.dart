@@ -269,56 +269,50 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              child: Text(
-                'Wanted Board',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 62,
-          child: Row(
-            children: [
-              Expanded(
-                child: Center(
-                  child: Text(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Wanted Board',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
                     "Can't find what you're looking for? Pin it on the board!",
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 12,
-                      height: 1.25,
+                      height: 1.2,
                       fontWeight: FontWeight.w400,
                     ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 62,
-                height: 62,
-                child: FilledButton(
-                  onPressed: _checkingCreateAccess ? null : _showCreateForm,
-                  style: FilledButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox.square(
+              dimension: 52,
+              child: FilledButton(
+                onPressed: _checkingCreateAccess ? null : _showCreateForm,
+                style: FilledButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
                   ),
-                  child: _checkingCreateAccess
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.push_pin_outlined, size: 27),
                 ),
+                child: _checkingCreateAccess
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.push_pin_outlined, size: 24),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         Row(
