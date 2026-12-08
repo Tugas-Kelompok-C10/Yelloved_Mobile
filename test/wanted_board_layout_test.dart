@@ -163,6 +163,11 @@ void main() {
     await tester.ensureVisible(pageTwo);
     await tester.pumpAndSettle();
     await tester.tap(pageTwo);
+    await tester.pump(const Duration(milliseconds: 80));
+    final pageTransition = tester.widget<AnimatedSwitcher>(
+      find.byType(AnimatedSwitcher),
+    );
+    expect(pageTransition.duration, const Duration(milliseconds: 260));
     await tester.pumpAndSettle();
 
     expect(requestedPages.last, 2);

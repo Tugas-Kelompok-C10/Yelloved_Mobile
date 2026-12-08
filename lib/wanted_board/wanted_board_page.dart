@@ -507,7 +507,8 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
             child: FutureBuilder<WantedPostPage>(
               future: _postsFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
@@ -718,19 +719,44 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                _buildBoard(
-                  page.results
-                      .where(
-                        (post) =>
-                            !_optimisticallyDeletedPostIds.contains(post.id),
-                      )
-                      .take(_pageSize)
-                      .toList(),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final slide = Tween<Offset>(
+                      begin: const Offset(0, 0.025),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(position: slide, child: child),
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      page.results.map((post) => post.id).join('|'),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildBoard(
+                          page.results
+                              .where(
+                                (post) => !_optimisticallyDeletedPostIds
+                                    .contains(post.id),
+                              )
+                              .take(_pageSize)
+                              .toList(),
+                        ),
+                        if ((page.count / _pageSize).ceil() > 1) ...[
+                          const SizedBox(height: 20),
+                          _buildPagination(page.count),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-                if ((page.count / _pageSize).ceil() > 1) ...[
-                  const SizedBox(height: 20),
-                  _buildPagination(page.count),
-                ],
                 const SizedBox(height: 20),
               ],
             ),
