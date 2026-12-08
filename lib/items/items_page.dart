@@ -98,7 +98,7 @@ class _ItemsPageState extends State<ItemsPage> {
     FocusScope.of(context).unfocus();
     final current = _selection[parameter] ?? '';
     final options = {
-      '': 'Semua ${filter.label.toLowerCase()}',
+      '': 'Any ${filter.label.toLowerCase()}',
       ...filter.options,
     };
     final selected = await showModalBottomSheet<String>(
@@ -219,7 +219,7 @@ class _ItemsPageState extends State<ItemsPage> {
                             padding: EdgeInsets.all(24),
                             child: Center(
                               child: CircularProgressIndicator(
-                                semanticsLabel: 'Memuat barang',
+                                semanticsLabel: 'Loading items',
                               ),
                             ),
                           ),
@@ -229,11 +229,11 @@ class _ItemsPageState extends State<ItemsPage> {
                         return SliverToBoxAdapter(
                           child: CatalogueMessage(
                             icon: Icons.cloud_off_outlined,
-                            title: 'Barang gagal dimuat.',
-                            detail: 'Periksa koneksi, lalu coba lagi.',
+                            title: 'Unable to load items.',
+                            detail: 'Check your connection and try again.',
                             action: FilledButton(
                               onPressed: _reload,
-                              child: const Text('Coba Lagi'),
+                              child: const Text('Try Again'),
                             ),
                           ),
                         );
@@ -243,8 +243,9 @@ class _ItemsPageState extends State<ItemsPage> {
                         return const SliverToBoxAdapter(
                           child: CatalogueMessage(
                             icon: Icons.search_off_rounded,
-                            title: 'Tidak ada barang ditemukan.',
-                            detail: 'Coba kata kunci atau filter lain.',
+                            title: 'No items found.',
+                            detail:
+                                'Try another search or adjust your filters.',
                           ),
                         );
                       }
@@ -286,7 +287,7 @@ class _ItemsPageState extends State<ItemsPage> {
                 maxLength: 200,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Cari barang...',
+                  hintText: 'Search items...',
                   prefixIcon: const Icon(Icons.search, color: AppColors.violet),
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   suffixIconConstraints: const BoxConstraints(),
@@ -295,7 +296,7 @@ class _ItemsPageState extends State<ItemsPage> {
                     builder: (context, value, child) => value.text.isEmpty
                         ? const SizedBox.shrink()
                         : IconButton(
-                            tooltip: 'Hapus pencarian',
+                            tooltip: 'Clear search',
                             onPressed: () {
                               _search.clear();
                               _reload();
@@ -324,7 +325,7 @@ class _ItemsPageState extends State<ItemsPage> {
             ),
             const SizedBox(width: 8),
             IconButton(
-              tooltip: 'Reset pencarian dan filter',
+              tooltip: 'Reset search and filters',
               onPressed: _reset,
               icon: const Icon(Icons.restart_alt_rounded),
               style: IconButton.styleFrom(
@@ -343,7 +344,7 @@ class _ItemsPageState extends State<ItemsPage> {
           child: Row(
             spacing: 8,
             children: [
-              for (final entry in catalogueFilters.entries)
+              for (final entry in catalogueSearchFilters.entries)
                 _filterButton(context, entry.key, entry.value),
             ],
           ),
@@ -395,7 +396,7 @@ class _CatalogueIntro extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(
-                    'Temukan barang preloved di UI',
+                    'Find preloved items around UI',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontSize: 28,
                       height: 1.2,
@@ -406,7 +407,7 @@ class _CatalogueIntro extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Pakaian, buku, elektronik, dan perlengkapan kos dari mahasiswa UI.',
+                  'Clothing, books, electronics, and dorm essentials from UI students.',
                   style: TextStyle(color: _muted, fontSize: 13, height: 1.4),
                 ),
               ],
@@ -451,6 +452,7 @@ class _CatalogueResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final count = items.length;
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
@@ -459,7 +461,7 @@ class _CatalogueResults extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                '${items.length} barang ditemukan',
+                count == 1 ? '1 item found' : '$count items found',
                 style: const TextStyle(color: _muted, fontSize: 13),
               ),
             ),
