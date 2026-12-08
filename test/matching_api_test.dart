@@ -9,7 +9,10 @@ import 'package:yelloved_mobile/item_matching/matching_models.dart';
 
 const wantedId = '10761a89-7d9e-4e49-8506-c1e741add417';
 
-Map<String, dynamic> requestJson({String status = 'pending', Object? contact}) => {
+Map<String, dynamic> requestJson({
+  String status = 'pending',
+  Object? contact,
+}) => {
   'id': 7,
   'item': 3,
   'item_title': 'Kalkulator — Casio',
@@ -66,6 +69,25 @@ MatchingApi apiWith(
 }
 
 void main() {
+  test('Home matches use the session token and preserve direction', () async {
+    final api = apiWith((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/item-matching/api/home-suggestions/');
+      expect(request.headers['authorization'], 'Token abc');
+      return jsonResponse([
+        {
+          'item_id': 3,
+          'wanted_id': wantedId,
+          'kind': 'wanted',
+          'item_title': 'Desk lamp',
+        },
+      ]);
+    });
+    final result = (await api.fetchHomeSuggestions()).single;
+    expect(result.wanted, isTrue);
+    expect(result.match.itemId, 3);
+  });
+
   test('Without login no request is sent', () async {
     var calls = 0;
     final api = apiWith((_) async {
@@ -156,7 +178,10 @@ void main() {
 
   test('Create offer posts item id to the wanted post', () async {
     final api = apiWith((request) async {
-      expect(request.url.path, '/item-matching/api/wanted/$wantedId/offer-item/');
+      expect(
+        request.url.path,
+        '/item-matching/api/wanted/$wantedId/offer-item/',
+      );
       expect(jsonDecode(request.body), {'item': 5, 'message': ''});
       return jsonResponse({...offerJson(), 'item': 5}, 201);
     });
@@ -218,7 +243,9 @@ void main() {
   test('409 and field errors become readable exceptions', () async {
     final api = apiWith((request) async {
       if (request.url.path.endsWith('/accept/')) {
-        return jsonResponse({'detail': 'This item is no longer available.'}, 409);
+        return jsonResponse({
+          'detail': 'This item is no longer available.',
+        }, 409);
       }
       return jsonResponse({
         'offer_price': ['This field is required.'],
