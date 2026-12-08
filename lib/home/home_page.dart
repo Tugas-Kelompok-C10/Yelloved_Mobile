@@ -159,6 +159,11 @@ class _HomePageState extends State<HomePage> {
       builder: (_) => WantedOfferForm(
         post: post,
         api: _wanted!,
+        draftOwnerId: (session.profile?['id'] ??
+                session.profile?['user_id'] ??
+                session.profile?['username'] ??
+                'current-account')
+            .toString(),
         onLoginRequired: () async {
           session.signOut();
           if (mounted) await Navigator.of(context).pushNamed<void>('/account');

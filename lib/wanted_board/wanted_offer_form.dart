@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_offer_draft_store.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 
 class WantedOfferForm extends StatefulWidget {
@@ -14,11 +16,13 @@ class WantedOfferForm extends StatefulWidget {
     super.key,
     required this.post,
     required this.api,
+    required this.draftOwnerId,
     required this.onLoginRequired,
   });
 
   final WantedPost post;
   final WantedApi api;
+  final String draftOwnerId;
   final Future<void> Function() onLoginRequired;
 
   @override
@@ -32,17 +36,157 @@ class _WantedOfferFormState extends State<WantedOfferForm> {
   final _formKey = GlobalKey<FormState>();
   final _priceController = TextEditingController();
   final _messageController = TextEditingController();
-  PlatformFile? _photo;
+  String? _photoName;
   Uint8List? _photoBytes;
   String? _photoError;
   bool _sending = false;
+  bool _restoringDraft = true;
+  bool _editedDuringRestore = false;
+  bool _dirty = false;
+  bool _allowPop = false;
+  bool _exitPromptOpen = false;
   late final String _submissionId = _uuidV4();
+  final _draftStore = const WantedOfferDraftStore();
+  late final String _draftKey = _draftStore.key(
+    ownerId: widget.draftOwnerId,
+    wantedPostId: widget.post.id,
+  );
+
+  bool get _hasContent =>
+      _priceController.text.trim().isNotEmpty ||
+      _messageController.text.trim().isNotEmpty ||
+      _photoBytes != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _priceController.addListener(_markDirty);
+    _messageController.addListener(_markDirty);
+    unawaited(_restoreDraft());
+  }
 
   @override
   void dispose() {
+    _priceController.removeListener(_markDirty);
+    _messageController.removeListener(_markDirty);
     _priceController.dispose();
     _messageController.dispose();
     super.dispose();
+  }
+
+  void _markDirty() {
+    if (_restoringDraft) {
+      if (_hasContent) _editedDuringRestore = true;
+      return;
+    }
+    if (_dirty || !_hasContent) return;
+    setState(() => _dirty = true);
+  }
+
+  Future<void> _restoreDraft() async {
+    try {
+      final draft = await _draftStore.read(_draftKey);
+      if (!mounted) return;
+      if (draft != null && !_hasContent && !_editedDuringRestore) {
+        _priceController.text = draft.price;
+        _messageController.text = draft.message;
+        if (draft.photoBytes != null && draft.photoName != null) {
+          _photoBytes = draft.photoBytes;
+          _photoName = draft.photoName;
+        }
+        _dirty = _hasContent;
+        if (_dirty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _showInfo('Offer draft restored on this device.');
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _showInfo(
+              'Could not load the saved offer draft. You can continue.',
+            );
+          }
+        });
+      }
+    } finally {
+      _restoringDraft = false;
+      if (_editedDuringRestore) _dirty = _hasContent;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _requestClose() async {
+    if (_sending || _exitPromptOpen) return;
+    if (!_dirty || !_hasContent) {
+      Navigator.pop(context);
+      return;
+    }
+
+    _exitPromptOpen = true;
+    try {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.lightYellow,
+          title: const Text('Save your offer draft?'),
+          content: const Text(
+            'Keep your photo, price, and message on this device, or discard them.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'keep'),
+              child: const Text('Keep editing'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, 'discard'),
+              child: const Text('Discard'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'save'),
+              child: const Text('Save draft'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || choice == 'keep' || !mounted) return;
+
+      String feedback;
+      if (choice == 'save') {
+        await _draftStore.write(
+          _draftKey,
+          WantedOfferDraft(
+            price: _priceController.text,
+            message: _messageController.text,
+            photoName: _photoName,
+            photoBytes: _photoBytes,
+          ),
+        );
+        feedback = 'Offer draft saved on this device.';
+      } else {
+        await _draftStore.delete(_draftKey);
+        feedback = 'Offer draft discarded.';
+      }
+
+      if (!mounted) return;
+      setState(() => _allowPop = true);
+      await Future<void>.delayed(Duration.zero);
+      if (mounted) Navigator.pop(context, feedback);
+    } catch (_) {
+      if (mounted) {
+        _showError('Could not save the draft. Your changes are still here.');
+      }
+    } finally {
+      _exitPromptOpen = false;
+    }
+  }
+
+  void _showInfo(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _pickPhoto() async {
@@ -86,9 +230,10 @@ class _WantedOfferFormState extends State<WantedOfferForm> {
         return;
       }
       setState(() {
-        _photo = file;
+        _photoName = file.name;
         _photoBytes = bytes;
         _photoError = null;
+        _dirty = true;
       });
     } catch (error) {
       if (error is WantedApiException &&
@@ -103,10 +248,10 @@ class _WantedOfferFormState extends State<WantedOfferForm> {
 
   Future<void> _submit() async {
     final isValid = _formKey.currentState?.validate() ?? false;
-    if (_photo == null || _photoBytes == null) {
+    if (_photoName == null || _photoBytes == null) {
       setState(() => _photoError = 'Please add a photo of your item.');
     }
-    if (!isValid || _photo == null || _photoBytes == null) return;
+    if (!isValid || _photoName == null || _photoBytes == null) return;
 
     FocusScope.of(context).unfocus();
     setState(() => _sending = true);
@@ -114,12 +259,22 @@ class _WantedOfferFormState extends State<WantedOfferForm> {
       final message = await widget.api.sendPhotoOffer(
         wantedId: widget.post.id,
         submissionId: _submissionId,
-        imageName: _photo!.name,
+        imageName: _photoName!,
         imageBytes: _photoBytes!,
         price: _priceController.text.trim(),
         description: _messageController.text.trim(),
       );
-      if (mounted) Navigator.pop(context, message);
+      var feedback = message;
+      try {
+        await _draftStore.delete(_draftKey);
+      } catch (_) {
+        feedback =
+            '$message Your saved draft could not be cleared from this device.';
+      }
+      if (!mounted) return;
+      setState(() => _allowPop = true);
+      await Future<void>.delayed(Duration.zero);
+      if (mounted) Navigator.pop(context, feedback);
     } catch (error) {
       if (mounted) _showError(error.toString());
     } finally {
@@ -137,154 +292,160 @@ class _WantedOfferFormState extends State<WantedOfferForm> {
   Widget build(BuildContext context) {
     final viewInsets = MediaQuery.viewInsetsOf(context);
     final maxHeight = MediaQuery.sizeOf(context).height * .9;
-    return SafeArea(
-      top: false,
-      child: AnimatedPadding(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.only(bottom: viewInsets.bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 44,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: AppColors.border,
-                        borderRadius: BorderRadius.circular(
-                          AppSizes.radiusPill,
+    return PopScope<String>(
+      canPop: _allowPop || !_dirty || !_hasContent,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_requestClose());
+      },
+      child: SafeArea(
+        top: false,
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: EdgeInsets.only(bottom: viewInsets.bottom),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(
+                            AppSizes.radiusPill,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Got this item?',
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Share what you have with @${widget.post.requesterUsername}.',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ],
+                    const SizedBox(height: 18),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Got this item?',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineSmall,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Share what you have with @${widget.post.requesterUsername}.',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Close',
-                        onPressed: _sending
-                            ? null
-                            : () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: _sending ? null : _requestClose,
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    _fieldLabel(context, 'Item photo', isRequired: true),
+                    const SizedBox(height: 8),
+                    _photoPicker(context),
+                    const SizedBox(height: 6),
+                    Text(
+                      'JPG, JPEG, PNG, or WEBP; maximum 5 MB and '
+                      '4096 × 4096 pixels.',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AppColors.gray),
+                    ),
+                    if (_photoError != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        _photoError!,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: AppColors.error),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 20),
-                  _fieldLabel(context, 'Item photo', isRequired: true),
-                  const SizedBox(height: 8),
-                  _photoPicker(context),
-                  const SizedBox(height: 6),
-                  Text(
-                    'JPG, JPEG, PNG, or WEBP; maximum 5 MB and '
-                    '4096 × 4096 pixels.',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AppColors.gray),
-                  ),
-                  if (_photoError != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      _photoError!,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColors.error),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  _fieldLabel(context, 'Your price', isRequired: true),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _priceController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: false,
-                    ),
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      prefix: Text(
-                        'Rp',
-                        style: Theme.of(context).textTheme.bodyLarge
-                            ?.copyWith(color: AppColors.gray),
+                    const SizedBox(height: 18),
+                    _fieldLabel(context, 'Your price', isRequired: true),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _priceController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: false,
                       ),
-                      hintText: '150000',
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        prefix: Text(
+                          'Rp',
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(color: AppColors.gray),
+                        ),
+                        hintText: '150000',
+                      ),
+                      validator: (value) {
+                        final raw = value?.trim() ?? '';
+                        if (raw.isEmpty) return 'Enter your price.';
+                        if (!RegExp(r'^\d+$').hasMatch(raw)) {
+                          return 'Use numbers only.';
+                        }
+                        if (raw.length > 12) return 'Maximum is 12 digits.';
+                        final price = int.tryParse(raw);
+                        if (price == null || price <= 0) {
+                          return 'Enter a price greater than zero.';
+                        }
+                        return null;
+                      },
                     ),
-                    validator: (value) {
-                      final raw = value?.trim() ?? '';
-                      if (raw.isEmpty) return 'Enter your price.';
-                      if (!RegExp(r'^\d+$').hasMatch(raw)) {
-                        return 'Use numbers only.';
-                      }
-                      if (raw.length > 12) return 'Maximum is 12 digits.';
-                      final price = int.tryParse(raw);
-                      if (price == null || price <= 0) {
-                        return 'Enter a price greater than zero.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 18),
-                  _fieldLabel(context, 'Message', isRequired: true),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _messageController,
-                    minLines: 3,
-                    maxLines: 5,
-                    maxLength: 240,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.newline,
-                    decoration: const InputDecoration(
-                      hintText: 'Describe the item, its condition, and your pickup location.',
-                      alignLabelWithHint: true,
+                    const SizedBox(height: 18),
+                    _fieldLabel(context, 'Message', isRequired: true),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _messageController,
+                      minLines: 3,
+                      maxLines: 5,
+                      maxLength: 240,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.newline,
+                      decoration: const InputDecoration(
+                        hintText: 'Describe the item, its condition, and your pickup location.',
+                        alignLabelWithHint: true,
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Add a short message about your item.';
+                        }
+                        return null;
+                      },
                     ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Add a short message about your item.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 54,
-                    child: FilledButton(
-                      onPressed: _sending ? null : _submit,
-                      child: _sending
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : const Text('Send offer'),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 54,
+                      child: FilledButton(
+                        onPressed: _sending ? null : _submit,
+                        child: _sending
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                ),
+                              )
+                            : const Text('Send offer'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                ],
+                    const SizedBox(height: 4),
+                  ],
+                ),
               ),
             ),
           ),
@@ -346,10 +507,10 @@ class _WantedOfferFormState extends State<WantedOfferForm> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (_photo != null) ...[
+                    if (_photoName != null) ...[
                       const SizedBox(height: 3),
                       Text(
-                        _photo!.name,
+                        _photoName!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall

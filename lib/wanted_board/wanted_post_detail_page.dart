@@ -4,33 +4,65 @@ import 'package:yelloved_mobile/theme/app_sizes.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
-class WantedPostDetailPage extends StatelessWidget {
+class WantedPostDetailPage extends StatefulWidget {
   const WantedPostDetailPage({
     super.key,
     required this.post,
-    required this.onOffer,
     this.onHomeTap,
+    this.isOwner = false,
+    this.onMessageTap,
+    this.onOffer,
+    this.onEdit,
+    this.onDelete,
   });
 
   final WantedPost post;
-  final VoidCallback onOffer;
   final VoidCallback? onHomeTap;
+  final bool isOwner;
+  final VoidCallback? onMessageTap;
+  final VoidCallback? onOffer;
+  final Future<WantedPost?> Function(WantedPost post)? onEdit;
+  final Future<bool> Function(WantedPost post)? onDelete;
+
+  @override
+  State<WantedPostDetailPage> createState() => _WantedPostDetailPageState();
+}
+
+class _WantedPostDetailPageState extends State<WantedPostDetailPage> {
+  late WantedPost _post = widget.post;
+
+  Future<void> _edit() async {
+    final updated = await widget.onEdit?.call(_post);
+    if (updated != null && mounted) setState(() => _post = updated);
+  }
+
+  Future<void> _delete() async {
+    final deleted = await widget.onDelete?.call(_post) ?? false;
+    if (deleted && mounted) Navigator.pop(context, true);
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: AppColors.paper,
-      body: Column(
-        children: [
-          CustomTopNav(onLogoTap: onHomeTap),
-          Expanded(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      body: LayoutBuilder(
+        builder: (context, constraints) => ListView(
+          primary: false,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.zero,
+          children: [
+            CustomTopNav(onLogoTap: widget.onHomeTap),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                constraints.maxWidth < 600 ? 16 : 32,
+                16,
+                constraints.maxWidth < 600 ? 16 : 32,
+                24,
+              ),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
+                  constraints: const BoxConstraints(maxWidth: 1280),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -48,7 +80,9 @@ class WantedPostDetailPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.all(22),
+                        padding: EdgeInsets.all(
+                          constraints.maxWidth < 600 ? 20 : 40,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.lightPaper,
                           borderRadius: BorderRadius.circular(AppSizes.radius),
@@ -58,17 +92,22 @@ class WantedPostDetailPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              post.title,
+                              _post.title,
                               style: textTheme.headlineMedium?.copyWith(
-                                fontSize: 34,
+                                fontSize: constraints.maxWidth < 600 ? 34 : 42,
                                 color: AppColors.violet,
                               ),
                             ),
                             const SizedBox(height: 24),
                             LayoutBuilder(
-                              builder: (context, constraints) {
+                              builder: (context, innerConstraints) {
+                                final columns = innerConstraints.maxWidth >= 900
+                                    ? 4
+                                    : 2;
                                 final itemWidth =
-                                    (constraints.maxWidth - 20) / 2;
+                                    (innerConstraints.maxWidth -
+                                        20 * (columns - 1)) /
+                                    columns;
                                 return Wrap(
                                   spacing: 20,
                                   runSpacing: 20,
@@ -77,30 +116,30 @@ class WantedPostDetailPage extends StatelessWidget {
                                       width: itemWidth,
                                       child: _DetailMetric(
                                         label: 'MAX BUDGET',
-                                        value: _formatBudget(post.budget),
+                                        value: _formatBudget(_post.budget),
                                       ),
                                     ),
                                     SizedBox(
                                       width: itemWidth,
                                       child: _DetailMetric(
                                         label: 'LOCATION',
-                                        value: post.location.isEmpty
+                                        value: _post.location.isEmpty
                                             ? 'Not specified'
-                                            : post.location,
+                                            : _post.location,
                                       ),
                                     ),
                                     SizedBox(
                                       width: itemWidth,
                                       child: _DetailMetric(
                                         label: 'POSTED',
-                                        value: _postedAge(post.createdAt),
+                                        value: _postedAge(_post.createdAt),
                                       ),
                                     ),
                                     SizedBox(
                                       width: itemWidth,
                                       child: _DetailMetric(
                                         label: 'CATEGORY',
-                                        value: _categoryLabel(post.category),
+                                        value: _categoryLabel(_post.category),
                                       ),
                                     ),
                                   ],
@@ -118,7 +157,7 @@ class WantedPostDetailPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              post.description,
+                              _post.description,
                               style: textTheme.bodyLarge?.copyWith(height: 1.5),
                             ),
                             const SizedBox(height: 26),
@@ -129,9 +168,9 @@ class WantedPostDetailPage extends StatelessWidget {
                                   backgroundColor: AppColors.blue,
                                   foregroundColor: AppColors.violet,
                                   child: Text(
-                                    post.requesterUsername.isEmpty
+                                    _post.requesterUsername.isEmpty
                                         ? '?'
-                                        : post.requesterUsername[0]
+                                        : _post.requesterUsername[0]
                                               .toUpperCase(),
                                     style: textTheme.titleLarge?.copyWith(
                                       fontWeight: FontWeight.w700,
@@ -149,7 +188,7 @@ class WantedPostDetailPage extends StatelessWidget {
                                       ),
                                     ),
                                     Text(
-                                      '@${post.requesterUsername}',
+                                      '@${_post.requesterUsername}',
                                       style: textTheme.titleMedium?.copyWith(
                                         color: AppColors.violet,
                                         fontWeight: FontWeight.w700,
@@ -167,29 +206,79 @@ class WantedPostDetailPage extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          constraints: const BoxConstraints(minHeight: 80),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: const BoxDecoration(
-            color: AppColors.paper,
+            color: AppColors.lightPaper,
             border: Border(top: BorderSide(color: AppColors.border)),
           ),
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: FilledButton.icon(
-                  onPressed: onOffer,
-                  icon: const Icon(Icons.push_pin_outlined),
-                  label: const Text('I have it!'),
-                ),
+              constraints: const BoxConstraints(maxWidth: 1280),
+              child: Row(
+                children: widget.isOwner
+                    ? [
+                        Expanded(
+                          child: SizedBox(
+                            height: 56,
+                            child: FilledButton.icon(
+                              onPressed: _edit,
+                              icon: const Icon(Icons.edit_outlined),
+                              label: const Text('Edit'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: SizedBox(
+                            height: 56,
+                            child: OutlinedButton.icon(
+                              onPressed: _delete,
+                              icon: const Icon(Icons.delete_outline),
+                              label: const Text('Delete'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.violet,
+                                side: const BorderSide(color: AppColors.violet),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ]
+                    : [
+                        if (widget.onMessageTap != null) ...[
+                          _DetailActionIcon(
+                            icon: Icons.chat_bubble_outline,
+                            label: 'Messages',
+                            onPressed: widget.onMessageTap!,
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          child: SizedBox(
+                            height: 64,
+                            child: FilledButton(
+                              onPressed: widget.onOffer,
+                              style: FilledButton.styleFrom(
+                                textStyle: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                              child: const Text('I have it!'),
+                            ),
+                          ),
+                        ),
+                      ],
               ),
             ),
           ),
@@ -208,17 +297,15 @@ class WantedPostDetailPage extends StatelessWidget {
     return 'Rp $grouped';
   }
 
-  static String _categoryLabel(String category) {
-    return switch (category) {
-      'fashion' => 'Fashion',
-      'books' => 'Books & Study',
-      'electronics' => 'Electronics',
-      'home' => 'Home & Living',
-      'skincare' => 'Skincare',
-      'kitchen_houseware' => 'Kitchen & Houseware',
-      _ => 'Other',
-    };
-  }
+  static String _categoryLabel(String category) => switch (category) {
+    'fashion' => 'Fashion',
+    'books' => 'Books & Study',
+    'electronics' => 'Electronics',
+    'home' => 'Home & Living',
+    'skincare' => 'Skincare',
+    'kitchen_houseware' => 'Kitchen & Houseware',
+    _ => 'Other',
+  };
 
   static String _postedAge(DateTime createdAt) {
     final age = DateTime.now().difference(createdAt);
@@ -228,14 +315,40 @@ class WantedPostDetailPage extends StatelessWidget {
     if (age.inDays == 1) return '1 day ago';
     if (age.inDays < 7) return '${age.inDays} days ago';
     final weeks = age.inDays ~/ 7;
-    if (weeks == 1) return '1 week ago';
-    return '$weeks weeks ago';
+    return weeks == 1 ? '1 week ago' : '$weeks weeks ago';
   }
+}
+
+class _DetailActionIcon extends StatelessWidget {
+  const _DetailActionIcon({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 64,
+    child: IconButton(
+      tooltip: label,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        foregroundColor: AppColors.violet,
+        backgroundColor: AppColors.lightPaper,
+        side: const BorderSide(color: AppColors.violet),
+        shape: const CircleBorder(),
+        padding: EdgeInsets.zero,
+      ),
+      icon: Icon(icon, size: 25),
+    ),
+  );
 }
 
 class _DetailMetric extends StatelessWidget {
   const _DetailMetric({required this.label, required this.value});
-
   final String label;
   final String value;
 
