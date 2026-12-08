@@ -117,15 +117,17 @@ void main() {
 
     await tester.pumpWidget(_catalogue(api));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Account'), findsOneWidget);
-    expect(find.text('Barang gagal dimuat.'), findsOneWidget);
+    expect(find.byTooltip('Cart'), findsOneWidget);
+    expect(find.byTooltip('Chats'), findsOneWidget);
+    expect(find.text('Unable to load items.'), findsOneWidget);
     expect(find.byType(Card), findsNothing);
 
-    await tester.tap(find.text('Coba Lagi'));
+    await tester.tap(find.text('Try Again'));
     await tester.pumpAndSettle();
     expect(attempts, 2);
+    expect(find.text('1 item found'), findsOneWidget);
     expect(find.text('Buku dari API'), findsOneWidget);
-    expect(find.text('Coba Lagi'), findsNothing);
+    expect(find.text('Try Again'), findsNothing);
   });
 
   testWidgets('sends debounced search, applies filters and resets them', (
@@ -141,23 +143,48 @@ void main() {
 
     await tester.pumpWidget(_catalogue(api));
     await tester.pumpAndSettle();
+    expect(find.text('Search items...'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '  buku  ');
     await tester.pump(const Duration(milliseconds: 200));
     expect(queries, [isEmpty]);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
     expect(queries.last, {'q': 'buku'});
-    expect(find.text('Tidak ada barang ditemukan.'), findsOneWidget);
+    expect(find.text('No items found.'), findsOneWidget);
+    expect(find.byTooltip('Clear search'), findsOneWidget);
 
-    await tester.tap(find.text('Kategori'));
+    await tester.tap(find.text('Category'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Buku & Keperluan Kuliah'));
-    await tester.tap(find.text('Buku & Keperluan Kuliah'));
+    expect(find.text('Any category'), findsOneWidget);
+    await tester.ensureVisible(find.text('Books & Study'));
+    await tester.tap(find.text('Books & Study'));
     await tester.pumpAndSettle();
     expect(queries.last, {'q': 'buku', 'category': 'books'});
 
-    await tester.ensureVisible(find.byTooltip('Reset pencarian dan filter'));
-    await tester.tap(find.byTooltip('Reset pencarian dan filter'));
+    await tester.tap(find.text('Condition'));
+    await tester.pumpAndSettle();
+    expect(find.text('Any condition'), findsOneWidget);
+    await tester.tap(find.text('Well used'));
+    await tester.pumpAndSettle();
+    expect(queries.last['condition'], 'fair');
+
+    await tester.tap(find.text('Listing Type'));
+    await tester.pumpAndSettle();
+    expect(find.text('Any listing type'), findsOneWidget);
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.text('Exchange'), findsOneWidget);
+    await tester.tap(find.text('Sell'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sell'), findsOneWidget);
+    expect(queries.last, {
+      'q': 'buku',
+      'category': 'books',
+      'condition': 'fair',
+      'listing_type': 'sale',
+    });
+
+    await tester.ensureVisible(find.byTooltip('Reset search and filters'));
+    await tester.tap(find.byTooltip('Reset search and filters'));
     await tester.pumpAndSettle();
     expect(queries.last, isEmpty);
     expect(
@@ -191,9 +218,9 @@ void main() {
       await tester.enterText(find.byType(TextField), 'lampu');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Kategori'));
+      await tester.tap(find.text('Category'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Elektronik'));
+      await tester.tap(find.text('Electronics'));
       await tester.pumpAndSettle();
       expect(requests.last.queryParameters, {
         'q': 'lampu',
@@ -209,10 +236,11 @@ void main() {
       expect(find.text('Lampu kamar dari detail'), findsOneWidget);
       expect(find.text('Lampu meja'), findsNothing);
       expect(find.text('Rp60.000'), findsOneWidget);
-      expect(find.text('Beji, Depok'), findsOneWidget);
-      expect(find.text('Elektronik'), findsOneWidget);
-      expect(find.text('Baik'), findsOneWidget);
-      expect(find.text('Baik · Elektronik · Jual'), findsOneWidget);
+      expect(find.text('Beji, Depok'), findsWidgets);
+      expect(find.text('Electronics'), findsWidgets);
+      expect(find.text('For sale'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Good').hitTestable(), 180);
+      expect(find.text('Good'), findsOneWidget);
       expect(find.text('Available'), findsOneWidget);
       expect(find.text('Lampu baca dengan kabel panjang.'), findsOneWidget);
 
@@ -223,7 +251,7 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'lampu',
       );
-      expect(find.text('Elektronik'), findsOneWidget);
+      expect(find.text('Electronics'), findsOneWidget);
       expect(selected, findsOneWidget);
       expect(requests, hasLength(requestCount));
     },
@@ -305,8 +333,22 @@ void main() {
       );
       await tester.pumpWidget(_catalogue(api));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Tipe Listing'));
-      expect(tester.getRect(find.text('Tipe Listing')).right, lessThan(width));
+      final category = find.text('Category');
+      final listingType = find.text('Listing Type');
+      final filters = find.ancestor(
+        of: listingType,
+        matching: find.byType(SingleChildScrollView),
+      );
+      await tester.ensureVisible(filters);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(category).dy, tester.getTopLeft(listingType).dy);
+      await tester.dragUntilVisible(
+        listingType.hitTestable(),
+        filters,
+        const Offset(-160, 0),
+      );
+      expect(tester.getRect(listingType).right, lessThan(width));
+      expect(listingType.hitTestable(), findsOneWidget);
 
       await tester.dragUntilVisible(
         find.text(title),

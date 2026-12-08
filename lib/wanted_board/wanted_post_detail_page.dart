@@ -179,6 +179,7 @@ class WantedPostDetailPage extends StatelessWidget {
             border: Border(top: BorderSide(color: AppColors.border)),
           ),
           child: Center(
+            heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
               child: SizedBox(
