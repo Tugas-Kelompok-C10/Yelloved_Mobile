@@ -174,7 +174,7 @@ void main() {
       expect(deletes, 2);
       expect(listRequests, 3);
       expect(find.byType(ItemDetailPage), findsNothing);
-      expect(find.text('Tidak ada barang ditemukan.'), findsOneWidget);
+      expect(find.text('No items found.'), findsOneWidget);
       expect(api.canManageItem(37, 'Token owner'), isFalse);
     },
   );
