@@ -5,15 +5,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:yelloved_mobile/main.dart';
+import 'package:yelloved_mobile/cart/cart_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/home/home_page.dart';
 import 'package:yelloved_mobile/items/items_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
 
 void main() {
   testWidgets('Bottom tabs open pages and preserve the profile form', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final session = AppSession();
     final api = WantedApi(
       baseUrl: 'https://example.com',
@@ -81,6 +87,34 @@ void main() {
     await openTab('Wanted Board');
     expect(find.text('Wanted Board').first, findsOneWidget);
     expect(find.text('Scientific calculator'), findsOneWidget);
+    await tester.tap(find.text('Scientific calculator'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WantedPostDetailPage), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Cart'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CartPage), findsOneWidget);
+    expect(
+      ModalRoute.of(tester.element(find.byType(CartPage)))?.settings.name,
+      CartPage.routeName,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(WantedPostDetailPage), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Cart'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue shopping'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ItemsPage), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(
+      Navigator.of(tester.element(find.byType(NavigationBar))).canPop(),
+      isFalse,
+    );
 
     await openTab('Profile');
     expect(find.text('Welcome back'), findsOneWidget);

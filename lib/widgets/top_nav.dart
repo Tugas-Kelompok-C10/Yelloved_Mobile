@@ -1,21 +1,16 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:yelloved_mobile/cart/cart_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 
 import 'package:yelloved_mobile/chat/chat_page.dart';
 import 'package:yelloved_mobile/transactions/transaction_page.dart';
 
 class CustomTopNav extends StatelessWidget {
-  final VoidCallback? onCartTap;
   final VoidCallback? onSearchTap;
   final VoidCallback? onLogoTap;
 
-  const CustomTopNav({
-    super.key,
-    this.onCartTap,
-    this.onSearchTap,
-    this.onLogoTap,
-  });
+  const CustomTopNav({super.key, this.onSearchTap, this.onLogoTap});
 
   @override
   Widget build(BuildContext context) {
@@ -60,13 +55,13 @@ class CustomTopNav extends StatelessWidget {
                       },
                 ),
                 IconButton(
+                  tooltip: 'Cart',
                   icon: const Icon(CupertinoIcons.cart),
                   color: AppColors.text,
-                  onPressed:
-                      onCartTap ??
-                      () {
-                        // Aksi default
-                      },
+                  onPressed: () {
+                    FocusScope.of(context).unfocus();
+                    Navigator.of(context).pushNamed<void>(CartPage.routeName);
+                  },
                 ),
                 IconButton(
                   icon: const Icon(CupertinoIcons.time),

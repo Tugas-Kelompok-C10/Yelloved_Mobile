@@ -16,11 +16,13 @@ class MyHomePage extends StatefulWidget {
   final WantedApi? wantedApi;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  MyHomePageState createState() => MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
+class MyHomePageState extends State<MyHomePage> {
   int _selectedIndex = 0;
+
+  void showCatalogue() => _selectTab(1);
 
   void _selectTab(int index) {
     FocusScope.of(context).unfocus();
@@ -101,7 +103,7 @@ class _MyHomePageState extends State<MyHomePage> {
       children: [
         CustomTopNav(
           onLogoTap: () => _selectTab(0),
-          onSearchTap: () => _selectTab(1),
+          onSearchTap: showCatalogue,
         ),
         Expanded(
           child: HomePage(

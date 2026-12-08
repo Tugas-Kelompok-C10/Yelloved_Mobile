@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'account_profile/account_profile_page.dart';
+import 'cart/cart_page.dart';
 import 'core/app_session.dart';
 import 'menu.dart';
 import 'theme/app_theme.dart';
@@ -10,10 +11,17 @@ void main() {
   runApp(AppSessionScope(session: AppSession(), child: const MyApp()));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key, this.wantedApi});
 
   final WantedApi? wantedApi;
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  final _homeKey = GlobalKey<MyHomePageState>();
 
   @override
   Widget build(BuildContext context) {
@@ -21,8 +29,20 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Yelloved',
       theme: AppTheme.light,
-      routes: {'/account': (_) => const AccountProfilePage()},
-      home: MyHomePage(title: 'Yelloved', wantedApi: wantedApi),
+      routes: {
+        '/account': (_) => const AccountProfilePage(),
+        CartPage.routeName: (context) => CartPage(
+          onContinueShopping: () {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            _homeKey.currentState?.showCatalogue();
+          },
+        ),
+      },
+      home: MyHomePage(
+        key: _homeKey,
+        title: 'Yelloved',
+        wantedApi: widget.wantedApi,
+      ),
     );
   }
 }
