@@ -6,6 +6,7 @@ import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_offer_form.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
@@ -169,6 +170,42 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
             WantedPostDetailPage(post: post, onHomeTap: widget.onHomeTap),
       ),
     );
+  }
+
+  Future<void> _showOfferForm(
+    WantedPost post, {
+    required BuildContext feedbackContext,
+  }) async {
+    final session = AppSessionScope.of(context);
+    if (!session.isAuthenticated) {
+      await _showLoginRequired(action: 'mengirim offer');
+      return;
+    }
+
+    final message = await showModalBottomSheet<String>(
+      context: feedbackContext,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.lightYellow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => WantedOfferForm(
+        post: post,
+        api: _api!,
+        onLoginRequired: () async {
+          if (!mounted) return;
+          session.signOut();
+          await _showLoginRequired(action: 'mengirim offer');
+        },
+      ),
+    );
+
+    if (message != null && mounted && feedbackContext.mounted) {
+      ScaffoldMessenger.of(feedbackContext)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -395,6 +432,10 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                         post: posts[index],
                         noteIndex: index,
                         onTap: () => _openPostDetail(
+                          posts[index],
+                          feedbackContext: context,
+                        ),
+                        onOffer: () => _showOfferForm(
                           posts[index],
                           feedbackContext: context,
                         ),
@@ -765,11 +806,13 @@ class _WantedCard extends StatefulWidget {
     required this.post,
     required this.noteIndex,
     required this.onTap,
+    required this.onOffer,
   });
 
   final WantedPost post;
   final int noteIndex;
   final VoidCallback onTap;
+  final VoidCallback onOffer;
 
   @override
   State<_WantedCard> createState() => _WantedCardState();
@@ -873,6 +916,25 @@ class _WantedCardState extends State<_WantedCard> {
                                 ),
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: widget.onOffer,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.violet,
+                                foregroundColor: AppColors.text,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                textStyle: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              child: const Text('I have it!'),
+                            ),
                           ),
                         ],
                       ),
