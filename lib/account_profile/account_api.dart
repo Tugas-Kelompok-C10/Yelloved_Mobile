@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:yelloved_mobile/account_profile/account_models.dart';
 import 'package:yelloved_mobile/core/api_config.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/services/api_service.dart';
 
 /// Client for the DRF account endpoints in the Django `account_profile` app.
 ///
@@ -24,7 +25,7 @@ class AccountApi {
   );
   static const loginPath = String.fromEnvironment(
     'API_LOGIN_PATH',
-    defaultValue: '${_accountRoot}login/',
+    defaultValue: '/account/api/login/',
   );
   static const profilePath = String.fromEnvironment(
     'API_PROFILE_PATH',
@@ -32,7 +33,7 @@ class AccountApi {
   );
   static const logoutPath = String.fromEnvironment(
     'API_LOGOUT_PATH',
-    defaultValue: '${_accountRoot}logout/',
+    defaultValue: '/wanted-post/api/auth/logout/',
   );
   static const profilePhotoPath = '${_accountRoot}profile/photo/';
   static const addressesPath = '${_accountRoot}addresses/';
@@ -61,7 +62,7 @@ class AccountApi {
     );
   }
 
-  Future<void> login({
+  Future<Map<String, dynamic>> login({
     required String username,
     required String password,
   }) async {
@@ -76,12 +77,20 @@ class AccountApi {
         'Login response tidak berisi token (token, key, atau access).',
       );
     }
+    final user = data['user'];
+    if (user is! Map) {
+      throw const AccountApiException('Login response tidak berisi data user.');
+    }
+    final profile = Map<String, dynamic>.from(user);
+    await ApiService.saveToken(token);
     session.signIn(
       token: token,
       usesTokenAuth:
           data.containsKey('token') ||
           (data.containsKey('key') && !data.containsKey('access')),
     );
+    session.updateProfile(profile);
+    return profile;
   }
 
   Future<void> logout() async {
@@ -92,6 +101,7 @@ class AccountApi {
     } catch (_) {
       // Always clear the local session even if the network is unavailable.
     } finally {
+      await ApiService.removeToken();
       session.signOut();
     }
   }
@@ -308,12 +318,27 @@ class AccountApi {
       await _client.send(request),
     );
     if (response.statusCode == 401 && authenticated) {
+      await ApiService.removeToken();
       session.signOut();
       throw const AccountApiException('Sesi berakhir. Silakan login kembali.');
     }
-    final decoded = _decodeResponse(response);
+    final Map<String, dynamic> decoded;
+    try {
+      decoded = _decodeResponse(response);
+    } on AccountApiException {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AccountApiException(
+          'Endpoint API tidak tersedia (${response.statusCode}).',
+          statusCode: response.statusCode,
+        );
+      }
+      rethrow;
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AccountApiException(_errorMessage(decoded, response.statusCode));
+      throw AccountApiException(
+        _errorMessage(decoded, response.statusCode),
+        statusCode: response.statusCode,
+      );
     }
     return decoded;
   }
@@ -366,9 +391,10 @@ class AccountApi {
 }
 
 class AccountApiException implements Exception {
-  const AccountApiException(this.message);
+  const AccountApiException(this.message, {this.statusCode});
 
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;

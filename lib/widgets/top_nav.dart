@@ -4,6 +4,7 @@ import 'package:yelloved_mobile/cart/cart_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 
 import 'package:yelloved_mobile/chat/chat_page.dart';
+import 'package:yelloved_mobile/search/global_search_page.dart';
 import 'package:yelloved_mobile/transactions/transaction_page.dart';
 
 class HomeTabScope extends InheritedWidget {
@@ -70,10 +71,15 @@ class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
                 IconButton(
                   icon: const Icon(CupertinoIcons.search),
                   color: AppColors.text,
+                  tooltip: 'Search items and wanted posts',
                   onPressed:
                       onSearchTap ??
                       () {
-                        // Aksi default kalau tidak di-override
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const GlobalSearchPage(),
+                          ),
+                        );
                       },
                 ),
                 IconButton(

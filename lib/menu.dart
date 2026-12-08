@@ -33,8 +33,7 @@ class MyHomePageState extends State<MyHomePage> {
     });
   }
 
-  CustomTopNav _topNav() =>
-      CustomTopNav(onLogoTap: showHome, onSearchTap: showCatalogue);
+  CustomTopNav _topNav() => CustomTopNav(onLogoTap: showHome);
 
   @override
   Widget build(BuildContext context) {

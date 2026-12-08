@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yelloved_mobile/account_profile/account_api.dart';
 import 'package:yelloved_mobile/account_profile/account_profile_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('Sign in sends a nonempty legacy password unchanged', (
     tester,
   ) async {
@@ -54,7 +57,11 @@ void main() {
             'username': 'legacy-user',
             'password': legacyPassword,
           });
-          body = {'token': 'test-token'};
+          body = {
+            'success': true,
+            'token': 'test-token',
+            'user': {'username': 'legacy-user'},
+          };
         } else {
           expect(request.url.path, AccountApi.profilePath);
           expect(request.headers['Authorization'], 'Token test-token');
@@ -65,6 +72,48 @@ void main() {
           200,
           headers: {'content-type': 'application/json'},
         );
+      }),
+    );
+  });
+
+  testWidgets('Login stays successful when mobile profile route is absent', (
+    tester,
+  ) async {
+    final session = AppSession();
+    addTearDown(session.dispose);
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          AppSessionScope(
+            session: session,
+            child: const MaterialApp(home: AccountProfilePage()),
+          ),
+        );
+        await tester.enterText(find.byType(TextFormField).first, 'Cindy');
+        await tester.enterText(find.byType(TextFormField).last, 'password');
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+        await tester.pumpAndSettle();
+        expect(session.isAuthenticated, isTrue);
+        expect(find.text('@Cindy'), findsOneWidget);
+        expect(
+          find.textContaining('Endpoint API tidak tersedia'),
+          findsNothing,
+        );
+      },
+      () => MockClient((request) async {
+        if (request.url.path == AccountApi.loginPath) {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'token': 'test-token',
+              'user': {'id': 1, 'username': 'Cindy'},
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(request.url.path, AccountApi.profilePath);
+        return http.Response('<html>Not Found</html>', 404);
       }),
     );
   });

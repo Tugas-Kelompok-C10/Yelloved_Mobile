@@ -74,18 +74,30 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
           confirmPassword: _confirmPasswordController.text,
         );
       }
-      await _api.login(
+      var profile = await _api.login(
         username: _usernameController.text,
         password: _passwordController.text,
       );
-      final profile = await _api.getProfile();
+      try {
+        profile = await _api.getProfile();
+      } on AccountApiException catch (error) {
+        // Older Django deployments expose token login without the mobile
+        // profile route. The login response already contains the user identity.
+        if (error.statusCode != 404) rethrow;
+      }
       if (!mounted) return;
       setState(() {
         _profileName = _readName(profile);
         _profileUsername = _readUsername(profile);
       });
     } on AccountApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() {
+          _error = _registering && error.statusCode == 404
+              ? 'Pendaftaran lewat aplikasi belum tersedia di backend ini. Daftar melalui website Yelloved.'
+              : error.message;
+        });
+      }
     } catch (error) {
       if (mounted) {
         setState(() => _error = 'Tidak dapat terhubung ke server: $error');
