@@ -22,6 +22,8 @@ class MyHomePage extends StatefulWidget {
 class MyHomePageState extends State<MyHomePage> {
   int _selectedIndex = 0;
 
+  void showHome() => _selectTab(0);
+
   void showCatalogue() => _selectTab(1);
 
   void _selectTab(int index) {
@@ -32,7 +34,7 @@ class MyHomePageState extends State<MyHomePage> {
   }
 
   CustomTopNav _topNav() =>
-      CustomTopNav(onLogoTap: () => _selectTab(0), onSearchTap: showCatalogue);
+      CustomTopNav(onLogoTap: showHome, onSearchTap: showCatalogue);
 
   @override
   Widget build(BuildContext context) {

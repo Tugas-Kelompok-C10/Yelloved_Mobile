@@ -6,6 +6,23 @@ import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/chat/chat_page.dart';
 import 'package:yelloved_mobile/transactions/transaction_page.dart';
 
+class HomeTabScope extends InheritedWidget {
+  const HomeTabScope({
+    super.key,
+    required this.selectHome,
+    required super.child,
+  });
+
+  final VoidCallback selectHome;
+
+  static HomeTabScope? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<HomeTabScope>();
+
+  @override
+  bool updateShouldNotify(HomeTabScope oldWidget) =>
+      oldWidget.selectHome != selectHome;
+}
+
 class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onSearchTap;
   final VoidCallback? onLogoTap;
@@ -31,9 +48,11 @@ class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
               child: InkWell(
                 onTap:
                     onLogoTap ??
-                    () =>
-                        Navigator.of(context)
-                            .popUntil((route) => route.isFirst),
+                    () {
+                      final home = HomeTabScope.maybeOf(context);
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                      home?.selectHome();
+                    },
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),

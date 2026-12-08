@@ -6,6 +6,7 @@ import 'core/app_session.dart';
 import 'menu.dart';
 import 'theme/app_theme.dart';
 import 'wanted_board/wanted_api.dart';
+import 'widgets/top_nav.dart';
 
 void main() {
   runApp(AppSessionScope(session: AppSession(), child: const MyApp()));
@@ -29,6 +30,10 @@ class _MyAppState extends State<MyApp> {
       debugShowCheckedModeBanner: false,
       title: 'Yelloved',
       theme: AppTheme.light,
+      builder: (_, child) => HomeTabScope(
+        selectHome: () => _homeKey.currentState?.showHome(),
+        child: child!,
+      ),
       routes: {
         '/account': (_) => const AccountProfilePage(),
         CartPage.routeName: (context) => CartPage(

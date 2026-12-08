@@ -160,6 +160,27 @@ void main() {
     expect(find.text('Hi there!'), findsOneWidget);
     await openTab('Profile');
     expect(find.text('cindy@example.com'), findsOneWidget);
+
+    session.signIn(token: 'test-token', usesTokenAuth: true);
+    session.updateProfile({'username': 'cindy', 'name': 'Cindy'});
+    await tester.pumpAndSettle();
+    final myItems = find.text('My items');
+    await tester.scrollUntilVisible(myItems, 150);
+    await tester.tap(myItems);
+    await tester.pumpAndSettle();
+    expect(find.byType(ItemsPage), findsOneWidget);
+    expect(tester.getSize(find.byType(CustomTopNav)).height, homeHeaderHeight);
+    expect(find.byTooltip('Cart'), findsOneWidget);
+
+    final profileCatalogueSemantics = tester.ensureSemantics();
+    await tester.tap(find.bySemanticsLabel('Go to Home'));
+    profileCatalogueSemantics.dispose();
+    await tester.pumpAndSettle();
+    expect(find.text('Hi, Cindy'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
     expect(tester.takeException(), isNull);
   });
   testWidgets('Home keeps the same layout across sign in and sign out', (
