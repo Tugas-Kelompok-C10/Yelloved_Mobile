@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
@@ -30,6 +30,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   late Future<WantedPostPage> _postsFuture;
   final _contentScrollController = ScrollController();
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
   String _search = '';
   String _category = '';
   String _sort = '';
@@ -38,6 +39,8 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   bool _showingCachedPosts = false;
   bool _refreshingCachedPosts = false;
   int _loadGeneration = 0;
+  int _searchVersion = 0;
+  WantedPostPage? _lastLoadedPage;
   final _pageCache = WantedPageCache();
   final _optimisticallyDeletedPostIds = <String>{};
 
@@ -64,6 +67,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _contentScrollController.dispose();
     if (widget.api == null) _api?.close();
@@ -88,6 +92,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       // Cache access is optional; continue to the API if storage is unavailable.
     }
     if (cachedPage != null) {
+      if (generation == _loadGeneration) _lastLoadedPage = cachedPage;
       if (mounted) {
         setState(() {
           _showingCachedPosts = true;
@@ -112,6 +117,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       category: category,
       sort: sort,
     );
+    if (generation == _loadGeneration) _lastLoadedPage = result;
     await _writePageCache(
       page: page,
       search: search,
@@ -142,6 +148,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
         category: category,
         sort: sort,
       );
+      if (generation == _loadGeneration) _lastLoadedPage = result;
       await _writePageCache(
         page: page,
         search: search,
@@ -209,6 +216,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
 
   void _goToPage(int page) {
     if (page < 1 || page == _currentPage) return;
+    _searchDebounce?.cancel();
     setState(() {
       _currentPage = page;
       _postsFuture = _loadPage();
@@ -223,14 +231,59 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   }
 
   void _submitSearch(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query == _search) return;
+    final previousPage = _lastLoadedPage;
+    final searchVersion = ++_searchVersion;
     setState(() {
-      _search = value.trim();
+      _search = query;
       _currentPage = 1;
-      _postsFuture = _loadPage();
+      _postsFuture = _loadPage().catchError((Object error) {
+        if (mounted && searchVersion == _searchVersion) {
+          _showSearchError(hasPreviousResults: previousPage != null);
+          if (previousPage != null) return previousPage;
+        }
+        throw error;
+      });
     });
   }
 
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    if (value.trim() == _search) return;
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _submitSearch(value),
+    );
+  }
+
+  void _showSearchError({required bool hasPreviousResults}) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            hasPreviousResults
+                ? 'Search failed. Your previous results are still shown.'
+                : 'Could not load wanted posts. Check your connection.',
+          ),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () {
+              final future = _loadPage();
+              setState(() {
+                _postsFuture = future;
+              });
+            },
+          ),
+        ),
+      );
+  }
+
   void _selectCategory(String value) {
+    _searchDebounce?.cancel();
     setState(() {
       _category = value;
       _currentPage = 1;
@@ -239,6 +292,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   }
 
   void _toggleSort() {
+    _searchDebounce?.cancel();
     setState(() {
       _sort = switch (_sort) {
         '' => 'budget_asc',
@@ -481,6 +535,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       builder: (_) => WantedOfferForm(
         post: post,
         api: _api!,
+        draftOwnerId: _draftOwnerId(session.profile),
         onLoginRequired: () async {
           if (!mounted) return;
           session.signOut();
@@ -494,6 +549,13 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(message)));
     }
+  }
+
+  String _draftOwnerId(Map<String, dynamic>? profile) {
+    final id = profile?['id'] ?? profile?['user_id'];
+    if (id != null) return id.toString();
+    final username = profile?['username']?.toString().trim();
+    return username == null || username.isEmpty ? 'current-account' : username;
   }
 
   @override
@@ -630,6 +692,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                       child: TextField(
                         controller: _searchController,
                         textInputAction: TextInputAction.search,
+                        onChanged: _onSearchChanged,
                         onSubmitted: _submitSearch,
                         decoration: InputDecoration(
                           filled: true,

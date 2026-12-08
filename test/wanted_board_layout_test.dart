@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_offer_form.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
 
 http.Response _json(Object data, [int status = 200]) => http.Response.bytes(
@@ -38,6 +39,7 @@ void main() {
   late WantedApi api;
   late int totalCount;
   late List<int> requestedPages;
+  late List<String> requestedSearches;
   late bool networkAvailable;
   late Set<String> deletedPostIds;
   late Completer<http.Response>? pendingDeleteResponse;
@@ -67,6 +69,7 @@ void main() {
       ..updateProfile({'id': 1, 'username': 'Cindy'});
     totalCount = 2;
     requestedPages = [];
+    requestedSearches = [];
     networkAvailable = true;
     deletedPostIds = {};
     pendingDeleteResponse = null;
@@ -99,6 +102,7 @@ void main() {
         }
         final page = int.parse(request.url.queryParameters['page'] ?? '1');
         requestedPages.add(page);
+        requestedSearches.add(request.url.queryParameters['search'] ?? '');
         final start = (page - 1) * 12;
         final remainingPosts = List.generate(totalCount, (index) {
           final postId = 'wanted-${index + 1}';
@@ -174,6 +178,101 @@ void main() {
     expect(find.text('Post 13'), findsOneWidget);
     expect(find.text('Post 24'), findsOneWidget);
     expect(find.text('Post 12'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Search waits 300 ms after typing before requesting', (
+    tester,
+  ) async {
+    await pumpBoard(tester, size: const Size(390, 844));
+    requestedSearches.clear();
+    await tester.enterText(find.byType(TextField).first, 'lamp');
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(requestedSearches, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pumpAndSettle();
+    expect(requestedSearches, contains('lamp'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Failed search keeps previous results and shows retry', (
+    tester,
+  ) async {
+    await pumpBoard(tester, size: const Size(390, 844));
+    networkAvailable = false;
+    await tester.enterText(find.byType(TextField).first, 'lamp');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Post 1'), findsOneWidget);
+    expect(
+      find.text('Search failed. Your previous results are still shown.'),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Offer form saves and restores a draft with feedback', (
+    tester,
+  ) async {
+    await pumpBoard(tester, size: const Size(390, 844));
+    final offerButton = find.widgetWithText(FilledButton, 'I have it!').first;
+    await tester.ensureVisible(offerButton);
+    await tester.pumpAndSettle();
+    tester.widget<FilledButton>(offerButton).onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.byType(WantedOfferForm), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, '150000');
+    await tester.enterText(
+      find.byType(TextFormField).last,
+      'My item is ready.',
+    );
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save your offer draft?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('Offer draft saved on this device.'), findsOneWidget);
+
+    final reopenButton = find.widgetWithText(FilledButton, 'I have it!').first;
+    tester.widget<FilledButton>(reopenButton).onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.byType(WantedOfferForm), findsOneWidget);
+    expect(find.text('Offer draft restored on this device.'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).first)
+          .controller
+          ?.text,
+      '150000',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).last)
+          .controller
+          ?.text,
+      'My item is ready.',
+    );
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Offer draft discarded.'), findsOneWidget);
+
+    tester
+        .widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'I have it!').first,
+        )
+        .onPressed!();
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).first)
+          .controller
+          ?.text,
+      isEmpty,
+    );
     expect(tester.takeException(), isNull);
   });
 
