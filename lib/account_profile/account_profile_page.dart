@@ -211,9 +211,15 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
                     ),
                   ),
                 ),
-                validator: (value) => value == null || value.length < 8
-                    ? 'Use at least 8 characters'
-                    : null,
+                validator: (value) {
+                  if (_registering && (value ?? '').length < 8) {
+                    return 'Use at least 8 characters';
+                  }
+                  if (value == null || value.isEmpty) {
+                    return 'Enter your password';
+                  }
+                  return null;
+                },
               ),
               if (_registering) ...[
                 const SizedBox(height: 16),
