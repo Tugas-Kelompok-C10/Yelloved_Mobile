@@ -16,10 +16,18 @@ import 'package:yelloved_mobile/widgets/login_required_dialog.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 class WantedBoardPage extends StatefulWidget {
-  const WantedBoardPage({super.key, this.api, this.onHomeTap});
+  const WantedBoardPage({
+    super.key,
+    this.api,
+    this.onHomeTap,
+    this.initialSearch = '',
+    this.initialPost,
+  });
 
   final WantedApi? api;
   final VoidCallback? onHomeTap;
+  final String initialSearch;
+  final WantedPost? initialPost;
 
   @override
   State<WantedBoardPage> createState() => _WantedBoardPageState();
@@ -56,6 +64,20 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     (label: 'Kitchen & Houseware', value: 'kitchen_houseware'),
     (label: 'Other', value: 'other'),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _search = widget.initialSearch.trim();
+    _searchController.text = _search;
+    if (widget.initialPost != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _openPostDetail(widget.initialPost!, feedbackContext: context);
+        }
+      });
+    }
+  }
 
   @override
   void didChangeDependencies() {

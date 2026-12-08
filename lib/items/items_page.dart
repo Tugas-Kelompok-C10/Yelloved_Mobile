@@ -18,17 +18,18 @@ const _muted = Color(0xFF655067);
 const _gap = 12.0;
 
 class ItemsPage extends StatefulWidget {
-  const ItemsPage({super.key, this.api, this.topNav});
+  const ItemsPage({super.key, this.api, this.topNav, this.initialQuery = ''});
 
   final CatalogueApi? api;
   final PreferredSizeWidget? topNav;
+  final String initialQuery;
 
   @override
   State<ItemsPage> createState() => _ItemsPageState();
 }
 
 class _ItemsPageState extends State<ItemsPage> {
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: widget.initialQuery);
   final _selection = <String, String>{};
   late final _api = widget.api ?? CatalogueApi();
   late Future<List<CatalogueItem>> _items;
