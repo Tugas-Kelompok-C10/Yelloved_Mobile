@@ -199,11 +199,42 @@ publik tersebut secara langsung.
 - [Repository backend Django](https://github.com/Tugas-Kelompok-C10/Yelloved)
 - [Figma](https://www.figma.com/design/vX59epB4suKi9Hn0AvAlCm/Desktop?m=auto&t=lBfJytlKiMLzHr9P-6)
 
-## AI Disclosure
+## AI Disclosure [CINDY]
 
 Bagian ini mencatat bantuan AI pada pengembangan modul Wanted Board dan Chat
 di aplikasi Flutter, termasuk desain dan dokumentasi yang dikerjakan Cindy.
 Hasil AI ditinjau oleh pengembang dan diverifikasi melalui tes serta pemeriksaan UI.
+
+### Tools dan tujuan penggunaan
+
+| Tool | Tujuan penggunaan |
+|---|---|
+| OpenAI Codex | Membantu menelusuri kode Flutter dan kontrak REST API, mengubah widget dan validasi, menulis tes, serta memeriksa perubahan Git. |
+| Claude Design | Membantu membuat rancangan visual hi-fi dari referensi dan kebutuhan UI yang diberikan. |
+| Image generation di Codex | Membuat aset launcher icon persegi berdasarkan logo proyek; hasilnya diperiksa kembali pada ukuran ikon Android. |
+
+### Strategi prompt Flutter
+
+Pekerjaan dipecah menjadi perubahan kecil dengan batas modul yang eksplisit.
+
+1. **Tetapkan konteks:** periksa model Dart, klien API, pengelolaan state, widget, dan navigasi sebelum menyimpulkan penyebab masalah; cocokkan path dengan route backend.
+2. **Tetapkan batas:** hanya ubah modul yang diminta, gunakan tema dan widget bersama, pertahankan desain Wanted Board yang sudah disetujui, dan sesuaikan layout untuk layar ponsel serta tablet.
+3. **Minta alur konkret:** misalnya pencarian dengan debounce, filter bersama pagination, kartu Wanted membuka halaman detail, dan tombol “I have it!” membuka form penawaran.
+4. **Minta kasus negatif:** pengguna belum login, respons 401/403/404, koneksi putus dan cache offline, input tidak valid, kiriman ganda, serta form yang tertutup keyboard.
+5. **Verifikasi dan koreksi:** jalankan tes yang relevan dan `flutter analyze`, baca error aktual, bandingkan hasil dengan screenshot/emulator, lalu review diff dan commit sesuai konteks perubahan.
+
+### Keterbatasan AI pada Flutter dan koreksi manual
+
+| Masalah yang ditemukan | Koreksi dan pemeriksaan |
+|---|---|
+| Layout awal Wanted Board/detail pernah tidak sesuai referensi atau menampilkan halaman kosong. | Navigasi, susunan widget, ukuran kartu, dan perilaku scroll diperiksa pada emulator/screenshot lalu direvisi. |
+| Asumsi AI tentang endpoint atau status deployment dapat keliru. | Path autentikasi dan profil dibandingkan dengan route backend; kegagalan API dibedakan dari data kosong dan cache lokal. |
+| Aset launcher yang dihasilkan pertama kali tampak terdistorsi dan kurang kontras. | Aset direvisi menjadi kanvas persegi, logo dipusatkan, dan ikon Android digenerate ulang serta dilihat pada ukuran kecil. |
+| Perintah Flutter dapat mengubah file registrant platform secara otomatis tanpa perubahan logika. | Diff diperiksa dan hanya file yang terkait pekerjaan dimasukkan ke commit. |
+
+## AI Disclosure [ADYRA]
+
+Bagian ini mencatat bantuan AI pada pengembangan modul Items Managemen, Homepage & Checkout page di aplikasi Flutter, termasuk desain dan dokumentasi yang dikerjakan Adyra. Hasil AI terntunya ditinjau oleh developer dan diverifikasi melalui tes serta pemeriksaan design aplikasi.
 
 ### Tools dan tujuan penggunaan
 
