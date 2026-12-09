@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/theme/app_theme.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_offer_form.dart';
@@ -47,7 +50,11 @@ void main() {
   late Set<String> deletedPostIds;
   late Completer<http.Response>? pendingDeleteResponse;
 
-  Future<void> pumpBoard(WidgetTester tester, {required Size size}) async {
+  Future<void> pumpBoard(
+    WidgetTester tester, {
+    required Size size,
+    ThemeData? theme,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.resetViewInsets);
@@ -57,6 +64,7 @@ void main() {
       AppSessionScope(
         session: session,
         child: MaterialApp(
+          theme: theme,
           routes: {'/account': (_) => const Scaffold(body: Text('Account'))},
           home: WantedBoardPage(api: api),
         ),
@@ -195,6 +203,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Two-line card title is visible with a compact budget gap', (
+    tester,
+  ) async {
+    await (FontLoader('Sora')
+          ..addFont(rootBundle.load('assets/fonts/sora/Sora-Bold.ttf')))
+        .load();
+    firstPostTitle = 'Green Chili Pepper';
+    await pumpBoard(tester, size: const Size(390, 844), theme: AppTheme.light);
+    final title = find.text('Green Chili Pepper');
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: title, matching: find.byType(RichText)),
+    );
+    expect(tester.getSize(title).height, greaterThan(40));
+    expect(paragraph.didExceedMaxLines, isFalse);
+    final gap =
+        tester.getTopLeft(find.text('MAX BUDGET').first).dy -
+        tester.getBottomLeft(title).dy;
+    expect(gap, inInclusiveRange(0, 18));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Shows at most 12 posts and loads the selected page', (
     tester,

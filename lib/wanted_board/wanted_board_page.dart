@@ -654,7 +654,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
                       child: Column(
@@ -1693,7 +1693,7 @@ class _WantedCardState extends State<_WantedCard> {
 
   @override
   Widget build(BuildContext context) {
-    final titleHeight = MediaQuery.textScalerOf(context).scale(18) * 2.6;
+    final titleHeight = MediaQuery.textScalerOf(context).scale(18) * 3.2;
     final noteColor = widget.noteIndex.isEven
         ? AppColors.text
         : AppColors.lightBlue;
@@ -1721,7 +1721,7 @@ class _WantedCardState extends State<_WantedCard> {
                     Container(
                       width: double.infinity,
                       height: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(12, 28, 12, 14),
+                      padding: const EdgeInsets.fromLTRB(12, 20, 12, 10),
                       decoration: BoxDecoration(
                         color: noteColor,
                         borderRadius: BorderRadius.circular(18),
@@ -1756,7 +1756,6 @@ class _WantedCardState extends State<_WantedCard> {
                               ),
                             ),
                           ),
-                          const Spacer(),
                           Text(
                             'MAX BUDGET',
                             style: Theme.of(context).textTheme.labelSmall
@@ -1796,6 +1795,7 @@ class _WantedCardState extends State<_WantedCard> {
                               ),
                             ],
                           ),
+                          const Spacer(),
                           const SizedBox(height: 10),
                           SizedBox(
                             width: double.infinity,
