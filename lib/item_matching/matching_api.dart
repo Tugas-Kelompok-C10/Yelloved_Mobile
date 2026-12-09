@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:yelloved_mobile/account_profile/account_api.dart'
+    show AccountApi;
 import 'package:yelloved_mobile/core/api_config.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 
@@ -89,6 +91,18 @@ class MatchingApi {
       for (final row in (data as List).cast<Map<String, dynamic>>())
         (match: MatchSuggestion.fromJson(row), wanted: row['kind'] == 'wanted'),
     ];
+  }
+
+  /// The user's own available items, for "Offer one of my items".
+  /// Read from the Account profile's posted-items endpoint.
+  Future<List<OwnItem>> fetchMyAvailableItems() async {
+    final data = await _request('GET', AccountApi.postedItemsPath);
+    final results = data is Map ? data['results'] : data;
+    return (results as List? ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(OwnItem.fromJson)
+        .where((item) => item.isAvailable)
+        .toList();
   }
 
   // ---- Suggestions ----

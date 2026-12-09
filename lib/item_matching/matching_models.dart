@@ -268,6 +268,36 @@ class MatchSuggestion {
   final String? wantedBudget;
 }
 
+/// One of the user's own listings, offered to a wanted post.
+class OwnItem {
+  const OwnItem({
+    required this.id,
+    required this.title,
+    required this.priceDisplay,
+    required this.imageUrl,
+    required this.status,
+  });
+
+  factory OwnItem.fromJson(Map<String, dynamic> json) {
+    return OwnItem(
+      id: _int(json['id'])!,
+      title: json['title']?.toString() ?? '',
+      priceDisplay: json['price_display']?.toString() ?? '',
+      imageUrl: _blankToNull(json['image_url']),
+      status: json['status']?.toString() ?? '',
+    );
+  }
+
+  final int id;
+  final String title;
+  final String priceDisplay;
+  final String? imageUrl;
+  final String status;
+
+  /// Only available items can be offered (same rule as the web form).
+  bool get isAvailable => status == 'available';
+}
+
 /// One dashboard tab. Exactly one of the lists is filled, by [tab].
 class MatchingDashboard {
   const MatchingDashboard({
