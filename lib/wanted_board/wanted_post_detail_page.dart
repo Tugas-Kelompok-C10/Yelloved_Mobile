@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yelloved_mobile/item_matching/matching_suggestions_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
@@ -39,6 +40,16 @@ class _WantedPostDetailPageState extends State<WantedPostDetailPage> {
   Future<void> _delete() async {
     final deleted = await widget.onDelete?.call(_post) ?? false;
     if (deleted && mounted) Navigator.pop(context, true);
+  }
+
+  // Item matching: items that fit this post (owner only).
+  void _findMatches() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            MatchSuggestionsPage.forWanted(wantedId: _post.id, title: _post.title),
+      ),
+    );
   }
 
   @override
@@ -225,6 +236,12 @@ class _WantedPostDetailPageState extends State<WantedPostDetailPage> {
               child: Row(
                 children: widget.isOwner
                     ? [
+                        _DetailActionIcon(
+                          icon: Icons.auto_awesome_outlined,
+                          label: 'Find matching items',
+                          onPressed: _findMatches,
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: SizedBox(
                             height: 56,

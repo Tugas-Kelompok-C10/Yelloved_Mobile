@@ -6,6 +6,7 @@ import 'package:yelloved_mobile/chat/chat_api.dart';
 import 'package:yelloved_mobile/chat/chat_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/item_matching/matching_api.dart';
+import 'package:yelloved_mobile/item_matching/matching_suggestions_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 
@@ -462,6 +463,25 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
+  // Item matching: wanted posts this item could fill (owner only).
+  Widget _findMatchesButton(CatalogueItemDetail detail) => OutlinedButton.icon(
+    onPressed: () => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => MatchSuggestionsPage.forItem(
+          itemId: detail.item.id,
+          title: detail.item.title,
+        ),
+      ),
+    ),
+    icon: const Icon(Icons.auto_awesome_outlined),
+    label: const Text('Find matches'),
+    style: OutlinedButton.styleFrom(
+      foregroundColor: AppColors.violet,
+      side: const BorderSide(color: AppColors.violet),
+      minimumSize: const Size(110, 48),
+    ),
+  );
+
   Widget? _actions(CatalogueItemDetail detail, AppSession session) {
     final authorization = session.authorizationHeader;
     if (widget.api.canManageItem(detail.item.id, authorization)) {
@@ -476,6 +496,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             label: const Text('Edit'),
             style: _primaryActionStyle,
           ),
+          _findMatchesButton(detail),
           OutlinedButton.icon(
             onPressed: _deleting ? null : () => _confirmDelete(detail),
             icon: const Icon(Icons.delete_outline),
@@ -489,7 +510,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         ],
       );
     }
-    if (detail.status != 'available' || _owns(detail, session)) return null;
+    if (_owns(detail, session)) return _findMatchesButton(detail);
+    if (detail.status != 'available') return null;
     final forSale = detail.listingType == 'sale';
     return Row(
       spacing: 10,

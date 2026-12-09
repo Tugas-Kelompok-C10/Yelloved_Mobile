@@ -25,6 +25,9 @@ class MatchingApi {
   final http.Client _client;
   final bool _ownsClient;
   final Uri _baseUri;
+
+  /// Server root, so pages opened from here can talk to the same server.
+  String get baseUrl => _baseUri.toString();
   final Duration timeout;
 
   // ---- Dashboard ----
