@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:yelloved_mobile/core/account_profile_action.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
-import 'package:yelloved_mobile/theme/app_assets.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
+import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 import 'catalogue_api.dart';
 import 'catalogue_filters.dart';
@@ -19,16 +18,18 @@ const _muted = Color(0xFF655067);
 const _gap = 12.0;
 
 class ItemsPage extends StatefulWidget {
-  const ItemsPage({super.key, this.api});
+  const ItemsPage({super.key, this.api, this.topNav, this.initialQuery = ''});
 
   final CatalogueApi? api;
+  final PreferredSizeWidget? topNav;
+  final String initialQuery;
 
   @override
   State<ItemsPage> createState() => _ItemsPageState();
 }
 
 class _ItemsPageState extends State<ItemsPage> {
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: widget.initialQuery);
   final _selection = <String, String>{};
   late final _api = widget.api ?? CatalogueApi();
   late Future<List<CatalogueItem>> _items;
@@ -98,7 +99,7 @@ class _ItemsPageState extends State<ItemsPage> {
     FocusScope.of(context).unfocus();
     final current = _selection[parameter] ?? '';
     final options = {
-      '': 'Semua ${filter.label.toLowerCase()}',
+      '': 'Any ${filter.label.toLowerCase()}',
       ...filter.options,
     };
     final selected = await showModalBottomSheet<String>(
@@ -158,19 +159,7 @@ class _ItemsPageState extends State<ItemsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        toolbarHeight: 64,
-        title: Image.asset(
-          AppAssets.logo,
-          width: 48,
-          height: 40,
-          fit: BoxFit.contain,
-          semanticLabel: 'Yelloved',
-        ),
-        actions: const [AccountProfileAction()],
-      ),
+      appBar: widget.topNav ?? const CustomTopNav(),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -194,12 +183,28 @@ class _ItemsPageState extends State<ItemsPage> {
                       children: [
                         const _CatalogueIntro(),
                         const SizedBox(height: 22),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Catalogue',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Catalogue',
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              FilledButton.icon(
+                                onPressed: _openCreate,
+                                icon: const Icon(Icons.add),
+                                label: const Text('List your item'),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -219,7 +224,7 @@ class _ItemsPageState extends State<ItemsPage> {
                             padding: EdgeInsets.all(24),
                             child: Center(
                               child: CircularProgressIndicator(
-                                semanticsLabel: 'Memuat barang',
+                                semanticsLabel: 'Loading items',
                               ),
                             ),
                           ),
@@ -229,11 +234,11 @@ class _ItemsPageState extends State<ItemsPage> {
                         return SliverToBoxAdapter(
                           child: CatalogueMessage(
                             icon: Icons.cloud_off_outlined,
-                            title: 'Barang gagal dimuat.',
-                            detail: 'Periksa koneksi, lalu coba lagi.',
+                            title: 'Unable to load items.',
+                            detail: 'Check your connection and try again.',
                             action: FilledButton(
                               onPressed: _reload,
-                              child: const Text('Coba Lagi'),
+                              child: const Text('Try Again'),
                             ),
                           ),
                         );
@@ -243,8 +248,9 @@ class _ItemsPageState extends State<ItemsPage> {
                         return const SliverToBoxAdapter(
                           child: CatalogueMessage(
                             icon: Icons.search_off_rounded,
-                            title: 'Tidak ada barang ditemukan.',
-                            detail: 'Coba kata kunci atau filter lain.',
+                            title: 'No items found.',
+                            detail:
+                                'Try another search or adjust your filters.',
                           ),
                         );
                       }
@@ -273,103 +279,107 @@ class _ItemsPageState extends State<ItemsPage> {
   Widget _searchPanel(BuildContext context) {
     final searchBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: const BorderSide(color: AppColors.violet),
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.lightPaper,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(AppSizes.radius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _search,
-                    maxLength: 200,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      labelText: 'Cari barang',
-                      prefixIcon: const Icon(CupertinoIcons.search, size: 20),
-                      suffixIcon: ValueListenableBuilder(
-                        valueListenable: _search,
-                        builder: (context, value, child) => value.text.isEmpty
-                            ? const SizedBox.shrink()
-                            : IconButton(
-                                tooltip: 'Hapus pencarian',
-                                onPressed: () {
-                                  _search.clear();
-                                  _reload();
-                                },
-                                icon: const Icon(Icons.close_rounded),
-                              ),
-                      ),
-                      counterText: '',
-                      floatingLabelBehavior: FloatingLabelBehavior.never,
-                      filled: true,
-                      fillColor: AppColors.paper,
-                      enabledBorder: searchBorder,
-                      focusedBorder: searchBorder.copyWith(
-                        borderSide: const BorderSide(
-                          color: AppColors.violet,
-                          width: 1.5,
-                        ),
-                      ),
+            Expanded(
+              child: TextField(
+                controller: _search,
+                maxLength: 200,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search items...',
+                  prefixIcon: const Icon(Icons.search, color: AppColors.violet),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  suffixIconConstraints: const BoxConstraints(),
+                  suffixIcon: ValueListenableBuilder(
+                    valueListenable: _search,
+                    builder: (context, value, child) => value.text.isEmpty
+                        ? const SizedBox.shrink()
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            onPressed: () {
+                              _search.clear();
+                              _reload();
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                  counterText: '',
+                  filled: true,
+                  fillColor: AppColors.lightPaper,
+                  border: searchBorder,
+                  enabledBorder: searchBorder,
+                  focusedBorder: searchBorder.copyWith(
+                    borderSide: const BorderSide(
+                      color: AppColors.violet,
+                      width: 2,
                     ),
-                    onChanged: (_) {
-                      _debounce?.cancel();
-                      _debounce = Timer(
-                        const Duration(milliseconds: 300),
-                        _reload,
-                      );
-                    },
-                    onSubmitted: (_) => _reload(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  tooltip: 'Reset pencarian dan filter',
-                  onPressed: _reset,
-                  icon: const Icon(Icons.restart_alt_rounded),
-                ),
-              ],
+                onChanged: (_) {
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 300), _reload);
+                },
+                onSubmitted: (_) => _reload(),
+              ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final entry in catalogueFilters.entries)
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        _chooseFilter(context, entry.key, entry.value),
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(CupertinoIcons.chevron_down, size: 13),
-                    label: Text(
-                      entry.value.options[_selection[entry.key]] ??
-                          entry.value.label,
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: _selection.containsKey(entry.key)
-                          ? AppColors.text
-                          : AppColors.paper,
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
-                  ),
-              ],
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Reset search and filters',
+              onPressed: _reset,
+              icon: const Icon(Icons.restart_alt_rounded),
+              style: IconButton.styleFrom(
+                foregroundColor: AppColors.violet,
+                backgroundColor: AppColors.lightPaper,
+                side: const BorderSide(color: AppColors.violet),
+                fixedSize: const Size(54, 54),
+                shape: const CircleBorder(),
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final entry in catalogueSearchFilters.entries)
+                _filterButton(context, entry.key, entry.value),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _filterButton(
+    BuildContext context,
+    String parameter,
+    CatalogueFilter filter,
+  ) {
+    final selected = _selection[parameter];
+    return OutlinedButton.icon(
+      onPressed: () => _chooseFilter(context, parameter, filter),
+      iconAlignment: IconAlignment.end,
+      icon: const Icon(CupertinoIcons.chevron_down, size: 13),
+      label: Text(filter.options[selected] ?? filter.label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: selected == null ? AppColors.violet : AppColors.text,
+        backgroundColor: selected == null
+            ? AppColors.lightPaper
+            : AppColors.violet,
+        side: const BorderSide(color: AppColors.violet),
+        shape: const StadiumBorder(),
+        minimumSize: const Size(0, 38),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        textStyle: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -391,7 +401,7 @@ class _CatalogueIntro extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(
-                    'Temukan barang preloved di UI',
+                    'Find preloved items around UI',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontSize: 28,
                       height: 1.2,
@@ -402,7 +412,7 @@ class _CatalogueIntro extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Pakaian, buku, elektronik, dan perlengkapan kos dari mahasiswa UI.',
+                  'Clothing, books, electronics, and dorm essentials from UI students.',
                   style: TextStyle(color: _muted, fontSize: 13, height: 1.4),
                 ),
               ],
@@ -447,6 +457,7 @@ class _CatalogueResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final count = items.length;
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
@@ -455,7 +466,7 @@ class _CatalogueResults extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                '${items.length} barang ditemukan',
+                count == 1 ? '1 item found' : '$count items found',
                 style: const TextStyle(color: _muted, fontSize: 13),
               ),
             ),

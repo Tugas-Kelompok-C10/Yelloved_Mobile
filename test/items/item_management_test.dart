@@ -124,6 +124,7 @@ void main() {
       expect(find.byType(ItemDetailPage), findsOneWidget);
       expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Hapus'), findsOneWidget);
+      expect(find.byTooltip('Add to cart'), findsNothing);
 
       session.signIn(token: 'other', usesTokenAuth: true);
       await tester.pumpAndSettle();
@@ -174,7 +175,7 @@ void main() {
       expect(deletes, 2);
       expect(listRequests, 3);
       expect(find.byType(ItemDetailPage), findsNothing);
-      expect(find.text('Tidak ada barang ditemukan.'), findsOneWidget);
+      expect(find.text('No items found.'), findsOneWidget);
       expect(api.canManageItem(37, 'Token owner'), isFalse);
     },
   );

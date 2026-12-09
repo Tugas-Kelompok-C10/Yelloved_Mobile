@@ -4,9 +4,12 @@ import 'package:yelloved_mobile/account_profile/account_models.dart';
 import 'package:yelloved_mobile/account_profile/account_ui.dart';
 
 class AddressesPage extends StatefulWidget {
-  const AddressesPage({super.key, required this.api});
+  const AddressesPage({super.key, required this.api, this.embedded = false});
 
   final AccountApi api;
+
+  /// Shown as a tab inside AccountSettingsPage: no app bar of its own.
+  final bool embedded;
 
   @override
   State<AddressesPage> createState() => _AddressesPageState();
@@ -58,7 +61,7 @@ class _AddressesPageState extends State<AddressesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My addresses')),
+    appBar: widget.embedded ? null : AppBar(title: const Text('My addresses')),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: () => _openForm(),
       icon: const Icon(Icons.add),

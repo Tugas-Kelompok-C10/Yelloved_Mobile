@@ -9,6 +9,7 @@ class CatalogueApi {
     : _client = client ?? http.Client();
 
   final String _baseUrl;
+  String get baseUrl => _baseUrl;
   final http.Client _client;
   final _verifiedOwners = <int, String>{};
 
@@ -40,7 +41,29 @@ class CatalogueApi {
     return CatalogueItemDetail.fromJson(_decodeResponse(response, uri), uri);
   }
 
-  Future<String> addItemToCart(
+  Future<bool> itemFavorite(
+    int id, {
+    required String authorization,
+    bool? favorite,
+  }) async {
+    final uri = _resolve('/api/items/$id/favorite/');
+    final request = http.Request(favorite == null ? 'GET' : 'PUT', uri)
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = authorization;
+    if (favorite != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode({'is_favorited': favorite});
+    }
+    final response = await _client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 12));
+    final data = _decodeResponse(response, uri);
+    if (data case {'is_favorited': bool value}) return value;
+    throw const FormatException('Invalid favorite response.');
+  }
+
+  Future<({bool created, int count, String message})> addItemToCart(
     int itemId, {
     required String authorization,
   }) async {
@@ -60,8 +83,11 @@ class CatalogueApi {
     }
     final data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data case {'message': String message}) {
-      if (response.statusCode == 200) return message;
-      throw CatalogueCartFailure(message);
+      if (response.statusCode != 200) throw CatalogueCartFailure(message);
+      if (data case {'created': bool created, 'cart_count': int count}
+          when count >= 0) {
+        return (created: created, count: count, message: message);
+      }
     }
     throw const CatalogueCartFailure('Barang gagal ditambahkan ke keranjang.');
   }
@@ -317,6 +343,8 @@ class CatalogueItemDetail {
     required this.listingType,
     required this.description,
     required this.status,
+    this.sellerId,
+    this.acceptsOffers = false,
   });
 
   factory CatalogueItemDetail.fromJson(Object? json, Uri endpoint) {
@@ -334,6 +362,8 @@ class CatalogueItemDetail {
         listingType: listingType,
         description: description,
         status: status,
+        sellerId: json['seller_id'] is int ? json['seller_id'] as int : null,
+        acceptsOffers: json['accepts_offers'] == true,
       );
     }
     throw const FormatException('Detail barang belum dapat dibaca.');
@@ -345,4 +375,6 @@ class CatalogueItemDetail {
   final String listingType;
   final String description;
   final String status;
+  final int? sellerId;
+  final bool acceptsOffers;
 }

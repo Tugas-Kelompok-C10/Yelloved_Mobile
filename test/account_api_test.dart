@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yelloved_mobile/account_profile/account_api.dart';
 import 'package:yelloved_mobile/account_profile/account_models.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/services/api_service.dart';
 
 const base = 'https://example.test';
 
@@ -20,6 +22,8 @@ AppSession signedIn() =>
 
 void main() {
   late List<http.Request> requests;
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   AccountApi apiFor(
     AppSession session,
@@ -36,25 +40,48 @@ void main() {
     );
   }
 
-  test('login uses username and stores the DRF token', () async {
+  test(
+    'login uses the existing Django JSON route and stores its token',
+    () async {
+      final session = AppSession();
+      final api = apiFor(session, (request) {
+        if (request.url.path.endsWith('/login/')) {
+          return json({
+            'success': true,
+            'token': 'k1',
+            'user': {'username': 'adib'},
+          });
+        }
+        return json({'id': 1, 'name': 'Adib', 'username': 'adib'});
+      });
+
+      await api.login(username: ' adib ', password: 'secret123');
+      final profile = await api.getProfile();
+
+      expect(jsonDecode(requests.first.body), {
+        'username': 'adib',
+        'password': 'secret123',
+      });
+      expect(requests.first.url.path, '/account/api/login/');
+      expect(requests.last.headers['Authorization'], 'Token k1');
+      expect(await ApiService.getToken(), 'k1');
+      expect(profile['name'], 'Adib');
+      expect(session.profile?['username'], 'adib');
+    },
+  );
+
+  test('logout revokes the token through Wanted API', () async {
     final session = AppSession();
-    final api = apiFor(session, (request) {
-      if (request.url.path.endsWith('/login/')) {
-        return json({'token': 'k1', 'user': {}});
-      }
-      return json({'id': 1, 'name': 'Adib', 'username': 'adib'});
-    });
+    final api = apiFor(session, (_) => json(null, 204));
+    await ApiService.saveToken('k1');
+    session.signIn(token: 'k1', usesTokenAuth: true);
 
-    await api.login(username: ' adib ', password: 'secret123');
-    final profile = await api.getProfile();
+    await api.logout();
 
-    expect(jsonDecode(requests.first.body), {
-      'username': 'adib',
-      'password': 'secret123',
-    });
-    expect(requests.last.headers['Authorization'], 'Token k1');
-    expect(profile['name'], 'Adib');
-    expect(session.profile?['username'], 'adib');
+    expect(requests.single.url.path, '/wanted-post/api/auth/logout/');
+    expect(requests.single.headers['Authorization'], 'Token k1');
+    expect(session.isAuthenticated, isFalse);
+    expect(await ApiService.getToken(), isNull);
   });
 
   test('updateProfile PATCHes only given fields with ISO date', () async {
@@ -217,5 +244,48 @@ void main() {
 
     expect(contentType, startsWith('multipart/form-data'));
     expect(profile, {'name': 'Adib', 'photo': '$base/media/p.jpg'});
+  });
+
+  test('profile tabs load posted items, favorites and reviews', () async {
+    final api = apiFor(signedIn(), (request) {
+      expect(request.headers['Authorization'], 'Token abc123');
+      final item = {
+        'id': 7,
+        'title': 'Lamp',
+        'price_display': 'Rp50.000',
+        'location': 'Depok',
+        'image_url': '/media/items/lamp.jpg',
+      };
+      return switch (request.url.path) {
+        AccountApi.postedItemsPath => json([item]),
+        AccountApi.favoriteItemsPath => json(<Object>[]),
+        AccountApi.reviewsPath => json({
+          'review_score': 4.5,
+          'review_count': 2,
+          'reviews': [
+            {
+              'reviewer': 'buyer',
+              'rating': 4,
+              'comment': 'Mantap',
+              'created_at': '2026-12-01T10:00:00+07:00',
+            },
+          ],
+        }),
+        _ => throw StateError('Unexpected ${request.url}'),
+      };
+    });
+
+    final posted = await api.listPostedItems();
+    expect(posted.single.id, 7);
+    expect(posted.single.photoUrl.toString(), '$base/media/items/lamp.jpg');
+    expect(await api.listFavoriteItems(), isEmpty);
+
+    final reviews = await api.getReviews();
+    expect(reviews.label, '4.5 ★ (2 reviews)');
+    expect(reviews.reviews.single.stars, '★★★★☆');
+    expect(
+      const ReviewSummary(score: null, count: 0, reviews: []).label,
+      'No reviews yet',
+    );
   });
 }

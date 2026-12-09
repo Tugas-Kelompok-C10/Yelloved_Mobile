@@ -2,11 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:yelloved_mobile/account_profile/account_api.dart';
 import 'package:yelloved_mobile/account_profile/account_ui.dart';
+import 'package:yelloved_mobile/theme/app_assets.dart';
+import 'package:yelloved_mobile/theme/app_colors.dart';
+import 'package:yelloved_mobile/theme/app_sizes.dart';
 
 class EditProfilePage extends StatefulWidget {
-  const EditProfilePage({super.key, required this.api});
+  const EditProfilePage({super.key, required this.api, this.embedded = false});
 
   final AccountApi api;
+
+  /// Shown as a tab inside AccountSettingsPage: no app bar of its own.
+  final bool embedded;
 
   @override
   State<EditProfilePage> createState() => _EditProfilePageState();
@@ -114,7 +120,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
       if (!mounted) return;
       showAccountSnack(context, 'Profil disimpan.');
-      Navigator.pop(context, true);
+      if (!widget.embedded) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) showAccountSnack(context, accountErrorMessage(error));
     } finally {
@@ -125,40 +131,68 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     final photo = _photoUrl;
+    final hasPhoto = photo != null && photo.isNotEmpty;
+    final theme = Theme.of(context);
+    final sectionStyle = theme.textTheme.titleLarge?.copyWith(
+      fontWeight: FontWeight.w700,
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit profile')),
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: const Text('Edit profile')),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             Center(
-              child: Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 48,
-                    foregroundImage: photo == null ? null : NetworkImage(photo),
-                    child: const Icon(Icons.person, size: 48),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppSizes.radius),
+                child: Container(
+                  width: 160,
+                  height: 160,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: AppColors.border),
+                    borderRadius: BorderRadius.circular(AppSizes.radius),
                   ),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: IconButton.filled(
-                      tooltip: 'Change photo',
-                      onPressed: _uploading ? null : _pickPhoto,
-                      icon: _uploading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.photo_camera_outlined),
-                    ),
-                  ),
-                ],
+                  child: hasPhoto
+                      ? Image.network(
+                          photo,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Image.asset(
+                            AppAssets.defaultProfile,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      : Image.asset(
+                          AppAssets.defaultProfile,
+                          fit: BoxFit.cover,
+                        ),
+                ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            Center(
+              child: FilledButton(
+                onPressed: _uploading ? null : _pickPhoto,
+                child: _uploading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Choose photo'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'JPG, PNG, GIF, or WEBP. Max 5 MB.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: AppColors.gray),
+            ),
+            const SizedBox(height: 28),
+            Text('Personal information', style: sectionStyle),
+            const SizedBox(height: 16),
             AccountTextField(
               controller: _name,
               label: 'Name',
@@ -169,15 +203,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
             AccountTextField(
               controller: _username,
               label: 'Username',
-              icon: Icons.person_outline,
+              icon: Icons.alternate_email,
               validator: (value) =>
                   requiredField(value, 'Username wajib diisi'),
-            ),
-            AccountTextField(
-              controller: _phone,
-              label: 'Phone number',
-              icon: Icons.phone_outlined,
-              keyboardType: TextInputType.phone,
             ),
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
@@ -217,7 +245,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ],
               onChanged: (value) => setState(() => _gender = value ?? ''),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            const Divider(color: AppColors.border),
+            const SizedBox(height: 16),
+            Text('Contact details', style: sectionStyle),
+            const SizedBox(height: 16),
+            AccountTextField(
+              controller: _phone,
+              label: 'Phone number',
+              icon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 8),
             AccountSubmitButton(label: 'Save', busy: _saving, onPressed: _save),
           ],
         ),
