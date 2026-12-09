@@ -171,7 +171,7 @@ class WantedApi {
         'Offer request timed out. Retry this form.',
       );
     } on http.ClientException {
-      throw const WantedApiException('Tidak dapat terhubung ke server.');
+      throw const WantedApiException('Unable to connect to the server.');
     }
 
     dynamic data;
@@ -179,7 +179,7 @@ class WantedApi {
       data = jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
       throw WantedApiException(
-        'Server tidak mengirim JSON.',
+        'The server returned a non-JSON response.',
         statusCode: response.statusCode,
       );
     }
@@ -281,7 +281,7 @@ class WantedApi {
     );
     final token = data is Map ? data['token'] : null;
     if (token is! String || token.isEmpty) {
-      throw const WantedApiException('Login response tidak berisi token.');
+      throw const WantedApiException('The login response does not contain a token.');
     }
     return token;
   }
@@ -342,7 +342,7 @@ class WantedApi {
     if (method != 'GET' && method != 'HEAD' && !skipCsrf && !usesTokenAuth) {
       if (_csrfToken == null) {
         throw const WantedApiException(
-          'Login lalu ambil create-options untuk token CSRF.',
+          'Sign in and load create-options to obtain a CSRF token.',
         );
       }
       request.headers['X-CSRFToken'] = _csrfToken!;
@@ -363,10 +363,10 @@ class WantedApi {
       response = await http.Response.fromStream(streamed).timeout(timeout);
     } on TimeoutException {
       throw const WantedApiException(
-        'Request timeout. Coba lagi dengan token form yang sama.',
+        'Request timed out. Please try again with the same form token.',
       );
     } on http.ClientException {
-      throw const WantedApiException('Tidak dapat terhubung ke server.');
+      throw const WantedApiException('Unable to connect to the server.');
     }
 
     if (!kIsWeb) {
@@ -381,7 +381,7 @@ class WantedApi {
       data = jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
       throw WantedApiException(
-        'Server tidak mengirim JSON.',
+        'The server returned a non-JSON response.',
         statusCode: response.statusCode,
       );
     }
@@ -411,7 +411,7 @@ class WantedApi {
           })
           .join('\n');
     }
-    return 'Request gagal ($code).';
+    return 'Request failed ($code).';
   }
 }
 

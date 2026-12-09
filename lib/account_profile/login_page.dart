@@ -41,7 +41,7 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) setState(() => errorMessage = error.message);
     } catch (_) {
       if (mounted) {
-        setState(() => errorMessage = 'Tidak dapat terhubung ke server.');
+        setState(() => errorMessage = 'Unable to connect to the server.');
       }
     } finally {
       api.close();
@@ -63,7 +63,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Login Yelloved')),
+      appBar: AppBar(title: const Text('Sign in to Yelloved')),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(

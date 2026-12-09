@@ -27,7 +27,7 @@ class CatalogueApi {
     );
     final data = _decodeResponse(await _get(uri), uri);
     if (data is! List) {
-      throw const FormatException('Daftar barang belum dapat dibaca.');
+      throw const FormatException('Could not read the item list.');
     }
     return [for (final entry in data) CatalogueItem.fromJson(entry, uri)];
   }
@@ -78,7 +78,7 @@ class CatalogueApi {
         .timeout(const Duration(seconds: 12));
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw const CatalogueCartFailure(
-        'Sesi akun perlu diperbarui. Masuk kembali untuk melanjutkan.',
+        'Your session has expired. Sign in again to continue.',
       );
     }
     final data = jsonDecode(utf8.decode(response.bodyBytes));
@@ -89,7 +89,7 @@ class CatalogueApi {
         return (created: created, count: count, message: message);
       }
     }
-    throw const CatalogueCartFailure('Barang gagal ditambahkan ke keranjang.');
+    throw const CatalogueCartFailure('Could not add the item to your cart.');
   }
 
   Future<int> createItem({
@@ -107,7 +107,7 @@ class CatalogueApi {
     if (response.statusCode != 201) {
       throw _writeError(
         response,
-        fallback: 'Barang gagal ditambahkan. Coba lagi.',
+        fallback: 'Could not add the item. Please try again.',
       );
     }
     final data = jsonDecode(utf8.decode(response.bodyBytes));
@@ -115,7 +115,7 @@ class CatalogueApi {
       _verifiedOwners[id] = authorization;
       return id;
     }
-    throw const FormatException('ID barang baru belum dapat dibaca.');
+    throw const FormatException('Could not read the new item ID.');
   }
 
   Future<CatalogueItemDetail> updateItem(
@@ -137,7 +137,7 @@ class CatalogueApi {
         id,
         authorization,
         response,
-        'Perubahan gagal disimpan. Coba lagi.',
+        'Could not save your changes. Please try again.',
       );
     }
     final detail = CatalogueItemDetail.fromJson(
@@ -163,7 +163,7 @@ class CatalogueApi {
         id,
         authorization,
         response,
-        'Barang gagal dihapus. Coba lagi.',
+        'Could not delete the item. Please try again.',
       );
     }
     _verifiedOwners.remove(id);
@@ -214,10 +214,10 @@ class CatalogueApi {
   }) {
     final status = response.statusCode;
     final message = switch (status) {
-      401 => 'Sesi masuk sudah berakhir. Masuk kembali untuk melanjutkan.',
-      404 => 'Barang sudah tidak ditemukan.',
-      405 => 'Server ini belum mendukung tindakan tersebut.',
-      413 => 'Ukuran foto melebihi batas unggahan server.',
+      401 => 'Your session has expired. Sign in again to continue.',
+      404 => 'The item could not be found.',
+      405 => 'This server does not support that action yet.',
+      413 => 'The photo exceeds the server upload limit.',
       400 || 403 || 409 => _writeResponseMessage(response) ?? fallback,
       _ => fallback,
     };
@@ -255,7 +255,7 @@ class CatalogueApi {
   Uri _resolve(String path) {
     final base = Uri.tryParse(_baseUrl);
     if (base == null || !_isHttpUrl(base)) {
-      throw StateError('API_BASE_URL belum diatur.');
+      throw StateError('API_BASE_URL is not configured.');
     }
     return base.resolve(path);
   }
@@ -315,7 +315,7 @@ class CatalogueItem {
         photoUrl: photo != null && _isHttpUrl(photo) ? photo : null,
       );
     }
-    throw const FormatException('Data barang belum dapat dibaca.');
+    throw const FormatException('Could not read the item data.');
   }
 
   final int id;
@@ -366,7 +366,7 @@ class CatalogueItemDetail {
         acceptsOffers: json['accepts_offers'] == true,
       );
     }
-    throw const FormatException('Detail barang belum dapat dibaca.');
+    throw const FormatException('Could not read the item details.');
   }
 
   final CatalogueItem item;

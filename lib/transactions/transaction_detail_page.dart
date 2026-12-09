@@ -43,15 +43,15 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
     }
 
     if (response.statusCode == 401 || response.statusCode == 403) {
-      throw Exception('Sesi login tidak valid. Silakan login kembali.');
+      throw Exception('Your session is invalid. Please sign in again.');
     }
 
     if (response.statusCode == 404) {
-      throw Exception('Detail transaksi tidak ditemukan.');
+      throw Exception('Transaction details could not be found.');
     }
 
     throw Exception(
-      'Gagal mengambil detail transaksi (${response.statusCode}).',
+      'Could not load transaction details (${response.statusCode}).',
     );
   }
 
@@ -62,7 +62,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Nomor Virtual Account berhasil disalin'),
+        content: Text('Virtual Account number copied.'),
         duration: Duration(seconds: 2),
       ),
     );
@@ -140,7 +140,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Salin nomor VA',
+                  tooltip: 'Copy Virtual Account number',
                   icon: const Icon(
                     Icons.copy,
                     size: 18,
@@ -182,7 +182,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
             height: 220,
             child: Center(
               child: Text(
-                'Gagal memuat autentikasi QRIS.',
+                'Could not load QRIS authentication.',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -214,7 +214,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
               height: 220,
               child: Center(
                 child: Text(
-                  'QR Code gagal dimuat.',
+                  'Could not load the QR code.',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -382,8 +382,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'Scan QR Code menggunakan aplikasi pembayaran '
-                      'yang mendukung QRIS.',
+                      'Scan this QR code using a payment app that supports QRIS.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.grey,
@@ -441,7 +440,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                           transactionFuture = fetchTransactionDetail();
                         });
                       },
-                      child: const Text('Coba Lagi'),
+                      child: const Text('Try again'),
                     ),
                   ],
                 ),
@@ -454,7 +453,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
           }
 
           return const Center(
-            child: Text('Detail transaksi tidak tersedia.'),
+            child: Text('Transaction details are unavailable.'),
           );
         },
       ),

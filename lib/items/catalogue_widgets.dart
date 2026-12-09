@@ -20,7 +20,7 @@ class CataloguePhoto extends StatelessWidget {
         child: Icon(
           Icons.image_not_supported_outlined,
           color: AppColors.violet,
-          semanticLabel: 'Foto tidak tersedia',
+          semanticLabel: 'Photo unavailable',
         ),
       ),
     );

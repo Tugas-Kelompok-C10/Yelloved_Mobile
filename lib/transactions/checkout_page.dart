@@ -76,7 +76,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     if (method == null || _submitting) return;
     if (method != 'cod' && _addressId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih alamat pengiriman terlebih dahulu.')),
+        const SnackBar(content: Text('Please select a shipping address first.')),
       );
       return;
     }
@@ -112,7 +112,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Checkout gagal diproses. Coba lagi.')),
+          const SnackBar(content: Text('Checkout failed. Please try again.')),
         );
       }
     } finally {
@@ -152,7 +152,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 6),
-                          const Text('Pastikan alamat dan detail pesanan sudah benar.'),
+                          const Text('Make sure your address and order details are correct.'),
                           const SizedBox(height: 24),
                           if (wide)
                             Row(
@@ -218,12 +218,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
     number: '01',
     title: 'Shipping Address',
     child: _addresses.isEmpty
-        ? Text(_addressError ?? 'Belum ada alamat tersimpan. Tambahkan alamat melalui halaman akun.')
+        ? Text(_addressError ?? 'No saved addresses yet. Add an address from your account page.')
         : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             DropdownButtonFormField<int>(
               value: _addressId,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Pilih alamat pengiriman'),
+              decoration: const InputDecoration(labelText: 'Select a shipping address'),
               items: [for (final item in _addresses) DropdownMenuItem(value: item.id, child: Text('${item.label} — ${item.recipientName}', overflow: TextOverflow.ellipsis))],
               onChanged: (value) => setState(() => _addressId = value),
             ),
@@ -245,7 +245,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         else
           const SizedBox(width: 72, height: 72, child: Icon(Icons.image_outlined)),
         const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.item.title, style: const TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 6), Text(widget.item.price, style: const TextStyle(color: AppColors.violet, fontWeight: FontWeight.w700)), const Text('Jumlah: 1')]))
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.item.title, style: const TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 6), Text(widget.item.price, style: const TextStyle(color: AppColors.violet, fontWeight: FontWeight.w700)), const Text('Quantity: 1')]))
       ]),
       const Divider(height: 28),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Total Amount'), Text(widget.item.price, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))]),
@@ -256,16 +256,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
     number: '02',
     title: 'Payment Method',
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Pilih metode pembayaran yang paling sesuai.'),
+      const Text('Choose your preferred payment method.'),
       const SizedBox(height: 12),
-      _methodTile('cod', 'COD', 'Bayar langsung ke penjual saat bertemu.'),
-      _methodTile('qris', 'QRIS', 'Bayar menggunakan aplikasi yang mendukung QRIS.'),
-      _methodTile('va', 'Virtual Account', 'Transfer melalui rekening bank.'),
+      _methodTile('cod', 'COD', 'Pay the seller in person when you meet.'),
+      _methodTile('qris', 'QRIS', 'Pay with an app that supports QRIS.'),
+      _methodTile('va', 'Virtual Account', 'Transfer through your bank.'),
       if (_method == 'va') Padding(
         padding: const EdgeInsets.only(left: 52, top: 4),
         child: DropdownButtonFormField<String>(
           value: _bankCode,
-          decoration: const InputDecoration(labelText: 'Pilih bank'),
+          decoration: const InputDecoration(labelText: 'Select a bank'),
           items: const [DropdownMenuItem(value: 'bca', child: Text('BCA')), DropdownMenuItem(value: 'bni', child: Text('BNI')), DropdownMenuItem(value: 'bri', child: Text('BRI')), DropdownMenuItem(value: 'mandiri', child: Text('Mandiri')), DropdownMenuItem(value: 'permata', child: Text('Permata'))],
           onChanged: (value) { if (value != null) setState(() => _bankCode = value); },
         ),

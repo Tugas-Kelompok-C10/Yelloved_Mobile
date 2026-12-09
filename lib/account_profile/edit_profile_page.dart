@@ -70,7 +70,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
     } catch (error) {
       if (mounted) {
-        showAccountSnack(context, 'Tidak bisa membuka galeri: $error');
+        showAccountSnack(context, 'Could not open the gallery: $error');
       }
       return;
     }
@@ -79,7 +79,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     try {
       final bytes = await file.readAsBytes();
       if (bytes.length > 5 * 1024 * 1024) {
-        throw const AccountApiException('Foto maksimal 5 MB.');
+        throw const AccountApiException('Photos must be no larger than 5 MB.');
       }
       final profile = await widget.api.uploadProfilePhoto(
         bytes: bytes,
@@ -87,7 +87,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
       if (!mounted) return;
       setState(() => _photoUrl = profile['photo']?.toString());
-      showAccountSnack(context, 'Foto profil diperbarui.');
+      showAccountSnack(context, 'Profile photo updated.');
     } catch (error) {
       if (mounted) showAccountSnack(context, accountErrorMessage(error));
     } finally {
@@ -119,7 +119,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         clearDateOfBirth: _dateOfBirth == null,
       );
       if (!mounted) return;
-      showAccountSnack(context, 'Profil disimpan.');
+      showAccountSnack(context, 'Profile saved.');
       if (!widget.embedded) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) showAccountSnack(context, accountErrorMessage(error));
@@ -263,7 +263,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 if (email.isEmpty) return null;
                 return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)
                     ? null
-                    : 'Format email tidak valid';
+                    : 'Enter a valid email address';
               },
             ),
             AccountTextField(

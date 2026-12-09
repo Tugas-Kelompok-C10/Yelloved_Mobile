@@ -47,7 +47,7 @@ class OrderSuccessPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Terima kasih sudah berbelanja di Yelloved.',
+                'Thank you for shopping with Yelloved.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 28),
@@ -89,7 +89,7 @@ class OrderSuccessPage extends StatelessWidget {
                 onPressed: () => Navigator.of(context).popUntil(
                   (route) => route.isFirst,
                 ),
-                child: const Text('Kembali ke beranda'),
+                child: const Text('Back to home'),
               ),
             ],
           ),

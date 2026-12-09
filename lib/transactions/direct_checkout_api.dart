@@ -54,7 +54,7 @@ class CheckoutAddressOption {
         : int.tryParse(idValue?.toString() ?? '');
 
     if (parsedId == null) {
-      throw const FormatException('ID alamat tidak valid.');
+      throw const FormatException('The address ID is invalid.');
     }
 
     final defaultValue = json['is_default'];
@@ -66,7 +66,7 @@ class CheckoutAddressOption {
 
     return CheckoutAddressOption(
       id: parsedId,
-      label: json['label']?.toString() ?? 'Alamat',
+      label: json['label']?.toString() ?? 'Address',
       recipientName: json['recipient_name']?.toString() ?? '',
       phoneNumber: json['phone_number']?.toString() ?? '',
       streetAddress: json['street_address']?.toString() ?? '',
@@ -203,7 +203,7 @@ class DirectCheckoutApi {
 
     if (response.statusCode != 200) {
       throw DirectCheckoutException(
-        _message(data, 'Gagal memuat alamat pengiriman.'),
+        _message(data, 'Could not load shipping addresses.'),
         statusCode: response.statusCode,
       );
     }
@@ -222,7 +222,7 @@ class DirectCheckoutApi {
     }
 
     if (results is! List) {
-      throw const DirectCheckoutException('Format daftar alamat tidak valid.');
+      throw const DirectCheckoutException('The shipping address list is invalid.');
     }
 
     final addresses = <CheckoutAddressOption>[];
@@ -270,7 +270,7 @@ class DirectCheckoutApi {
       // QRIS and Virtual Account require an address.
       if (addressId == null) {
         throw const DirectCheckoutException(
-          'Silakan pilih alamat pengiriman terlebih dahulu.',
+          'Please select a shipping address first.',
         );
       }
 
@@ -279,7 +279,7 @@ class DirectCheckoutApi {
       if (paymentMethod == 'va') {
         if (bankCode == null || bankCode.isEmpty) {
           throw const DirectCheckoutException(
-            'Silakan pilih bank Virtual Account.',
+            'Please select a Virtual Account bank.',
           );
         }
 
@@ -301,11 +301,11 @@ class DirectCheckoutApi {
           .timeout(const Duration(seconds: 30));
     } on TimeoutException {
       throw const DirectCheckoutException(
-        'Checkout timeout. Periksa koneksi internet, lalu coba lagi.',
+        'Checkout timed out. Check your internet connection and try again.',
       );
     } on http.ClientException catch (error) {
       throw DirectCheckoutException(
-        'Tidak dapat terhubung ke server checkout: ${error.message}',
+        'Could not connect to the checkout server: ${error.message}',
       );
     }
 
@@ -319,16 +319,15 @@ class DirectCheckoutApi {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final fallback = switch (response.statusCode) {
         400 =>
-          'Data checkout tidak valid. Periksa alamat atau pilihan pembayaran.',
-        401 || 403 =>
-          'Sesi login tidak valid atau sudah berakhir. Silakan login kembali.',
-        404 => 'Endpoint checkout tidak ditemukan di server.',
-        405 => 'Metode checkout tidak didukung server.',
-        408 || 504 => 'Server checkout timeout. Coba lagi beberapa saat.',
+          'Invalid checkout details. Check your address or payment method.',
+        401 || 403 => 'Your session has expired. Please sign in again.',
+        404 => 'The checkout endpoint could not be found.',
+        405 => 'The server does not support this checkout method.',
+        408 || 504 => 'The checkout server timed out. Please try again shortly.',
         500 ||
         502 ||
-        503 => 'Server checkout sedang bermasalah. Coba lagi beberapa saat.',
-        _ => 'Checkout gagal (HTTP ${response.statusCode}).',
+        503 => 'The checkout server is temporarily unavailable. Please try again shortly.',
+        _ => 'Checkout failed (HTTP ${response.statusCode}).',
       };
 
       throw DirectCheckoutException(
@@ -359,7 +358,7 @@ class DirectCheckoutApi {
       final data = _decode(response);
       if (response.statusCode != 200) {
         throw DirectCheckoutException(
-          _message(data, 'Keranjang gagal dimuat untuk checkout.'),
+          _message(data, 'Could not load your cart for checkout.'),
           statusCode: response.statusCode,
         );
       }
@@ -394,7 +393,7 @@ class DirectCheckoutApi {
       throw DirectCheckoutException(
         _message(
           _decode(addResponse),
-          'Barang gagal disiapkan untuk checkout.',
+          'Could not prepare the item for checkout.',
         ),
         statusCode: addResponse.statusCode,
       );
@@ -404,7 +403,7 @@ class DirectCheckoutApi {
     if (addedCartItemId != null) return addedCartItemId;
 
     throw const DirectCheckoutException(
-      'Barang tidak ditemukan di keranjang. Coba checkout kembali.',
+      'The item was not found in your cart. Please try checkout again.',
     );
   }
 

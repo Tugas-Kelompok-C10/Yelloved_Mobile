@@ -26,9 +26,9 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
   static const CatalogueFilter _statusFilter = (
     label: 'Status',
     options: {
-      'available': 'Tersedia',
-      'sold': 'Terjual',
-      'unavailable': 'Tidak tersedia',
+      'available': 'Available',
+      'sold': 'Sold',
+      'unavailable': 'Unavailable',
     },
   );
 
@@ -85,22 +85,22 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
       );
       if (!mounted || files.isEmpty) return;
       if (_photos.length + files.length > _maxPhotos) {
-        throw const FormatException('Pilih maksimal 5 foto untuk satu barang.');
+        throw const FormatException('Choose no more than 5 photos for one item.');
       }
 
       final selected = <CatalogueUpload>[];
       for (final file in files) {
         if (!_photoExtensions.contains(file.extension?.toLowerCase())) {
-          throw const FormatException('Gunakan foto JPG, PNG, atau WebP.');
+          throw const FormatException('Use JPG, PNG, or WebP photos.');
         }
         final size = file.lengthSync();
         if (size != null && size > _maxPhotoBytes) {
-          throw const FormatException('Ukuran setiap foto maksimal 5 MB.');
+          throw const FormatException('Each photo must be no larger than 5 MB.');
         }
         final bytes = await file.readAsBytes();
         if (bytes.isEmpty || bytes.length > _maxPhotoBytes) {
           throw const FormatException(
-            'Pilih foto yang bisa dibuka dan maksimal 5 MB.',
+            'Choose a photo that can be opened and is no larger than 5 MB.',
           );
         }
         selected.add((name: file.name, bytes: bytes));
@@ -110,7 +110,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
       if (mounted) setState(() => _photoError = error.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _photoError = 'Foto tidak bisa dibaca. Pilih kembali.');
+        setState(() => _photoError = 'Could not read the photo. Please choose it again.');
       }
     } finally {
       if (mounted) setState(() => _picking = false);
@@ -119,8 +119,8 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
 
   String? _requiredText(String? value, int limit) {
     final text = value?.trim() ?? '';
-    if (text.isEmpty) return 'Wajib diisi.';
-    return text.runes.length > limit ? 'Maksimal $limit karakter.' : null;
+    if (text.isEmpty) return 'This field is required.';
+    return text.runes.length > limit ? 'Maximum $limit characters.' : null;
   }
 
   String _decimalPrice(String input) => input.trim().replaceAll(',', '.');
@@ -130,13 +130,13 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
     if (price.isEmpty) {
       return _canKeepPrice
           ? null
-          : 'Harga wajib diisi untuk barang yang dijual.';
+          : 'A price is required for items listed for sale.';
     }
     if (!_decimal.hasMatch(price)) {
-      return 'Masukkan harga 0 atau lebih, maksimal 2 angka desimal.';
+      return 'Enter a price of 0 or more, with up to 2 decimal places.';
     }
     if (price.split('.').first.replaceFirst(_leadingZeros, '').length > 12) {
-      return 'Maksimal 12 angka sebelum desimal.';
+      return 'Use no more than 12 digits before the decimal point.';
     }
     return null;
   }
@@ -151,7 +151,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
     }
     final authorization = AppSessionScope.of(context).authorizationHeader;
     if (authorization == null) {
-      setState(() => _submitError = 'Masuk untuk menyimpan barang.');
+      setState(() => _submitError = 'Sign in to save your item.');
       return;
     }
 
@@ -190,7 +190,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _submitError = 'Periksa koneksi, lalu coba simpan lagi.',
+          () => _submitError = 'Check your connection, then try saving again.',
         );
       }
     } finally {
@@ -214,7 +214,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
               if (value != null) setState(() => _choices[field] = value);
             },
       validator: (value) =>
-          value == null ? 'Pilih ${filter.label.toLowerCase()}.' : null,
+          value == null ? 'Select a ${filter.label.toLowerCase()}.' : null,
     );
   }
 
@@ -226,7 +226,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
       canPop: !_saving,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(item == null ? 'Tambah barang' : 'Edit barang'),
+          title: Text(item == null ? 'Add item' : 'Edit item'),
         ),
         body: SafeArea(
           child: Center(
@@ -248,7 +248,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                             controller: _title,
                             enabled: !_saving,
                             decoration: const InputDecoration(
-                              labelText: 'Nama barang',
+                              labelText: 'Item name',
                             ),
                             textInputAction: TextInputAction.next,
                             validator: (value) => _requiredText(value, 200),
@@ -258,7 +258,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                             controller: _description,
                             enabled: !_saving,
                             decoration: const InputDecoration(
-                              labelText: 'Deskripsi',
+                              labelText: 'Description',
                               alignLabelWithHint: true,
                             ),
                             minLines: 3,
@@ -277,7 +277,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                           if (_isSale) ...[
                             const SizedBox(height: 12),
                             if (_canKeepPrice) ...[
-                              Text('Harga saat ini ${item!.item.price}'),
+                              Text('Current price ${item!.item.price}'),
                               const SizedBox(height: 8),
                             ],
                             TextFormField(
@@ -285,12 +285,12 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                               enabled: !_saving,
                               decoration: InputDecoration(
                                 labelText: _canKeepPrice
-                                    ? 'Harga baru (Rp)'
-                                    : 'Harga (Rp)',
+                                    ? 'New price (IDR)'
+                                    : 'Price (IDR)',
                                 errorMaxLines: 2,
-                                hintText: 'Contoh: 45000 atau 45000,50',
+                                hintText: 'Example: 45000 or 45000.50',
                                 helperText: _canKeepPrice
-                                    ? 'Boleh dikosongkan untuk mempertahankan harga.'
+                                    ? 'Leave blank to keep the current price.'
                                     : null,
                                 helperMaxLines: 2,
                               ),
@@ -307,30 +307,30 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                             controller: _location,
                             enabled: !_saving,
                             decoration: const InputDecoration(
-                              labelText: 'Lokasi',
-                              hintText: 'Contoh: Kukusan, Depok',
+                              labelText: 'Location',
+                              hintText: 'Example: Kukusan, Depok',
                               helperText:
-                                  'Cukup isi area, tanpa alamat rumah lengkap.',
+                                  'Enter the general area only; do not enter your full home address.',
                               helperMaxLines: 2,
                             ),
                             validator: (value) => _requiredText(value, 200),
                           ),
                           const SizedBox(height: 20),
                           Text(
-                            'Foto barang',
+                            'Item photos',
                             style: textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Opsional. Maksimal 5 foto JPG, PNG, atau WebP, masing-masing 5 MB.',
+                            'Optional. Add up to 5 JPG, PNG, or WebP photos, up to 5 MB each.',
                             style: textTheme.bodySmall,
                           ),
                           if (item != null) ...[
                             const SizedBox(height: 8),
                             Text(
-                              'Foto baru akan mengganti galeri saat disimpan.',
+                              'New photos will replace the current gallery when saved.',
                               style: textTheme.bodySmall,
                             ),
                             if (item.item.photoUrl case final photo?) ...[
@@ -374,7 +374,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               trailing: IconButton(
-                                tooltip: 'Hapus foto ${_photos[index].name}',
+                                tooltip: 'Remove photo ${_photos[index].name}',
                                 icon: const Icon(Icons.close),
                                 onPressed: _picking || _saving
                                     ? null
@@ -397,8 +397,8 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                             ),
                             label: Text(
                               _picking
-                                  ? 'Membaca foto…'
-                                  : 'Pilih foto (${_photos.length}/$_maxPhotos)',
+                                  ? 'Reading photo…'
+                                  : 'Choose photos (${_photos.length}/$_maxPhotos)',
                             ),
                           ),
                           if (_photoError case final error?)
@@ -412,7 +412,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                           if (_submitError case final error?) ...[
                             CatalogueMessage(
                               icon: Icons.error_outline,
-                              title: 'Barang gagal disimpan.',
+                              title: 'Could not save the item.',
                               detail: error,
                             ),
                             const SizedBox(height: 12),
@@ -420,7 +420,7 @@ class _ItemCreatePageState extends State<ItemCreatePage> {
                           FilledButton(
                             onPressed: _saving || _picking ? null : _submit,
                             child: Text(
-                              _saving ? 'Menyimpan…' : 'Simpan barang',
+                              _saving ? 'Saving…' : 'Save item',
                             ),
                           ),
                         ],

@@ -281,7 +281,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     if (_checkingCreateAccess) return;
     final session = AppSessionScope.of(context);
     if (!session.isAuthenticated) {
-      await _showLoginRequired(action: 'membuat wanted post');
+      await _showLoginRequired(action: 'create a wanted post');
       return;
     }
 
@@ -309,7 +309,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       if (error is WantedApiException &&
           (error.statusCode == 401 || error.statusCode == 403)) {
         session.signOut();
-        await _showLoginRequired(action: 'membuat wanted post');
+        await _showLoginRequired(action: 'create a wanted post');
       } else {
         _showInfo('Could not prepare the post form: $error');
       }
@@ -478,7 +478,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       if (error is WantedApiException &&
           (error.statusCode == 401 || error.statusCode == 403)) {
         AppSessionScope.of(context).signOut();
-        await _showLoginRequired(action: 'menghapus wanted post');
+        await _showLoginRequired(action: 'delete a wanted post');
       } else {
         _showInfo('Could not delete wanted post: $error');
       }
@@ -512,7 +512,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   }) async {
     final session = AppSessionScope.of(context);
     if (!session.isAuthenticated) {
-      await _showLoginRequired(action: 'mengirim offer');
+      await _showLoginRequired(action: 'send an offer');
       return;
     }
 
@@ -531,7 +531,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
         onLoginRequired: () async {
           if (!mounted) return;
           session.signOut();
-          await _showLoginRequired(action: 'mengirim offer');
+          await _showLoginRequired(action: 'send an offer');
         },
       ),
     );

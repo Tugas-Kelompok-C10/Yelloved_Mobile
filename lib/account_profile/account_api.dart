@@ -78,12 +78,12 @@ class AccountApi {
     final token = data['token'] ?? data['key'] ?? data['access'];
     if (token is! String || token.isEmpty) {
       throw const AccountApiException(
-        'Login response tidak berisi token (token, key, atau access).',
+        'The login response does not contain a token (token, key, or access).',
       );
     }
     final user = data['user'];
     if (user is! Map) {
-      throw const AccountApiException('Login response tidak berisi data user.');
+      throw const AccountApiException('The login response does not contain user data.');
     }
     final profile = Map<String, dynamic>.from(user);
     await ApiService.saveToken(token);
@@ -290,7 +290,7 @@ class AccountApi {
     final profile = data['user'] ?? data['profile'] ?? data;
     if (profile is! Map) {
       throw const AccountApiException(
-        'Format data profil dari server tidak valid.',
+        'The profile data returned by the server is invalid.',
       );
     }
     final result = Map<String, dynamic>.from(profile);
@@ -301,7 +301,7 @@ class AccountApi {
   List<Map<String, dynamic>> _results(Map<String, dynamic> data) {
     final results = data['results'] ?? data['data'];
     if (results is! List) {
-      throw const AccountApiException('Format daftar dari server tidak valid.');
+      throw const AccountApiException('The list returned by the server is invalid.');
     }
     return results
         .whereType<Map>()
@@ -312,7 +312,7 @@ class AccountApi {
   Uri _uri(String path) {
     if (baseUrl.isEmpty) {
       throw const AccountApiException(
-        'URL backend belum diatur. Jalankan app dengan --dart-define=API_BASE_URL=... ',
+        'The backend URL is not configured. Run the app with --dart-define=API_BASE_URL=... ',
       );
     }
     return Uri.parse(baseUrl).resolve(path);
@@ -340,7 +340,7 @@ class AccountApi {
     if (authenticated) {
       final authorization = session.authorizationHeader;
       if (authorization == null) {
-        throw const AccountApiException('Silakan login kembali.');
+        throw const AccountApiException('Please sign in again.');
       }
       request.headers['Authorization'] = authorization;
     }
@@ -350,7 +350,7 @@ class AccountApi {
     if (response.statusCode == 401 && authenticated) {
       await ApiService.removeToken();
       session.signOut();
-      throw const AccountApiException('Sesi berakhir. Silakan login kembali.');
+      throw const AccountApiException('Your session has expired. Please sign in again.');
     }
     final Map<String, dynamic> decoded;
     try {
@@ -358,7 +358,7 @@ class AccountApi {
     } on AccountApiException {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw AccountApiException(
-          'Endpoint API tidak tersedia (${response.statusCode}).',
+          'The API endpoint is unavailable (${response.statusCode}).',
           statusCode: response.statusCode,
         );
       }
@@ -382,7 +382,7 @@ class AccountApi {
       return <String, dynamic>{'data': decoded};
     } on FormatException {
       throw AccountApiException(
-        'Server mengirim respons yang bukan JSON (${response.statusCode}).',
+        'The server returned a non-JSON response (${response.statusCode}).',
       );
     }
   }
@@ -408,7 +408,7 @@ class AccountApi {
           : '${_fieldLabel(entry.key)}: $message';
     });
     final text = lines.join('\n');
-    return text.isEmpty ? 'Request gagal ($statusCode).' : text;
+    return text.isEmpty ? 'Request failed ($statusCode).' : text;
   }
 
   static String _fieldLabel(String key) {

@@ -50,12 +50,12 @@ class _AddressesPageState extends State<AddressesPage> {
     final confirmed = await confirmAccountAction(
       context,
       title: 'Delete address?',
-      message: '"${address.label}" akan dihapus.',
+      message: '"${address.label}" will be deleted.',
     );
     if (confirmed) {
       await _run(
         () => widget.api.deleteAddress(address.id!),
-        'Alamat dihapus.',
+        'Address deleted.',
       );
     }
   }
@@ -86,7 +86,7 @@ class _AddressesPageState extends State<AddressesPage> {
           if (addresses.isEmpty) {
             return const AccountMessage(
               icon: Icons.location_off_outlined,
-              text: 'Belum ada alamat tersimpan.',
+              text: 'No saved addresses yet.',
             );
           }
           return ListView.builder(
@@ -118,7 +118,7 @@ class _AddressesPageState extends State<AddressesPage> {
                     onSelected: (value) => switch (value) {
                       'default' => _run(
                         () => widget.api.setDefaultAddress(address.id!),
-                        'Alamat utama diperbarui.',
+                        'Default address updated.',
                       ),
                       'edit' => _openForm(address),
                       _ => _delete(address),

@@ -84,14 +84,14 @@ class CartApi {
         itemId == null) {
       throw const CartApiException(
         400,
-        'Pilih minimal satu barang untuk checkout.',
+        'Select at least one item to check out.',
       );
     }
 
     if (meetingLocation.trim().isEmpty) {
       throw const CartApiException(
         400,
-        'Lokasi pertemuan wajib diisi.',
+        'A meeting location is required.',
       );
     }
 
@@ -132,7 +132,7 @@ class CartApi {
     if (cartItemIds.isEmpty) {
       throw const CartApiException(
         400,
-        'Pilih minimal satu barang untuk checkout.',
+        'Select at least one item to check out.',
       );
     }
 
@@ -170,7 +170,7 @@ class CartApi {
     if (cartItemIds.isEmpty) {
       throw const CartApiException(
         400,
-        'Pilih minimal satu barang untuk checkout.',
+        'Select at least one item to check out.',
       );
     }
 
@@ -179,7 +179,7 @@ class CartApi {
     if (!allowedBanks.contains(normalizedBank)) {
       throw const CartApiException(
         400,
-        'Bank Virtual Account tidak didukung.',
+        'This virtual account bank is not supported.',
       );
     }
 
@@ -211,7 +211,7 @@ class CartApi {
         response.statusCode,
         _readMessage(
           data,
-          'Checkout gagal. Silakan coba kembali.',
+          'Checkout failed. Please try again.',
         ),
       );
     }
@@ -244,7 +244,7 @@ class CartApi {
         return Map<String, dynamic>.from(decoded);
       }
     } catch (_) {
-      // Response bukan JSON yang valid.
+      // The response is not valid JSON.
     }
 
     return <String, dynamic>{};
@@ -309,7 +309,7 @@ class CartApi {
         response.statusCode,
         _readMessage(
           data,
-          'Request gagal. Silakan coba kembali.',
+          'Request failed. Please try again.',
         ),
       );
     }
@@ -325,7 +325,7 @@ class CartApi {
 class CartApiException implements Exception {
   const CartApiException(
     this.statusCode, [
-    this.message = 'Terjadi kesalahan.',
+    this.message = 'Something went wrong.',
   ]);
 
   final int statusCode;

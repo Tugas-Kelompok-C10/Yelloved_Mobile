@@ -45,7 +45,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       if (!mounted) return;
       showAccountSnack(
         context,
-        'Password berhasil diubah. Silakan login kembali.',
+        'Password changed. Please sign in again.',
       );
       Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (error) {
@@ -80,7 +80,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             icon: Icons.lock_reset,
             obscureText: true,
             validator: (value) =>
-                value == null || value.length < 8 ? 'Minimal 8 karakter' : null,
+                value == null || value.length < 8 ? 'At least 8 characters' : null,
           ),
           Text(
             'Your password must contain at least 8 characters and cannot be entirely numeric.',
@@ -94,7 +94,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             icon: Icons.lock_reset,
             obscureText: true,
             validator: (value) =>
-                value != _new.text ? 'Password tidak sama' : null,
+                value != _new.text ? 'Passwords do not match' : null,
           ),
           const SizedBox(height: 8),
           AccountSubmitButton(

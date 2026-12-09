@@ -84,7 +84,7 @@ class MyHomePageState extends State<MyHomePage> {
             ),
             const NavigationDestination(
               icon: Icon(Icons.list_alt_rounded, size: 24),
-              label: 'Transaksi',
+              label: 'Transactions',
             ),
             const NavigationDestination(
               icon: Icon(CupertinoIcons.person, size: 24),

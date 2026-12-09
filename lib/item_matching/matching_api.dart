@@ -180,7 +180,7 @@ class MatchingApi {
     final authorization = session.authorizationHeader;
     if (authorization == null) {
       throw const MatchingApiException(
-        'Login dulu untuk membuka Item Matching.',
+        'Sign in to open Item Matching.',
         statusCode: 401,
       );
     }
@@ -202,9 +202,9 @@ class MatchingApi {
       final reading = http.Response.fromStream(streamed);
       response = await (limit == null ? reading : reading.timeout(limit));
     } on TimeoutException {
-      throw const MatchingApiException('Request timeout. Coba lagi.');
+      throw const MatchingApiException('Request timed out. Please try again.');
     } on http.ClientException {
-      throw const MatchingApiException('Tidak dapat terhubung ke server.');
+      throw const MatchingApiException('Unable to connect to the server.');
     }
 
     dynamic data;
@@ -240,7 +240,7 @@ class MatchingApi {
       });
       if (fields.isNotEmpty) return fields.join('\n');
     }
-    return 'Request gagal ($code).';
+    return 'Request failed ($code).';
   }
 }
 

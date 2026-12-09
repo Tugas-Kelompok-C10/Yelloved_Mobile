@@ -6,7 +6,7 @@ import 'package:yelloved_mobile/theme/app_colors.dart';
 /// Turns any error thrown by [AccountApi] into a user-facing message.
 String accountErrorMessage(Object error) => error is AccountApiException
     ? error.message
-    : 'Tidak dapat terhubung ke server: $error';
+    : 'Unable to connect to the server: $error';
 
 void showAccountSnack(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -40,7 +40,7 @@ Future<bool> confirmAccountAction(
   return confirmed == true;
 }
 
-String? requiredField(String? value, [String message = 'Wajib diisi']) =>
+String? requiredField(String? value, [String message = 'This field is required']) =>
     value == null || value.trim().isEmpty ? message : null;
 
 class AccountFieldLabel extends StatelessWidget {

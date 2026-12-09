@@ -53,12 +53,12 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
     final confirmed = await confirmAccountAction(
       context,
       title: 'Delete payment method?',
-      message: '${method.provider} (${method.accountIdentifier}) akan dihapus.',
+      message: '${method.provider} (${method.accountIdentifier}) will be deleted.',
     );
     if (confirmed) {
       await _run(
         () => widget.api.deletePaymentMethod(method.id!),
-        'Metode pembayaran dihapus.',
+        'Payment method deleted.',
       );
     }
   }
@@ -91,7 +91,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
           if (methods.isEmpty) {
             return const AccountMessage(
               icon: Icons.credit_card_off_outlined,
-              text: 'Belum ada metode pembayaran.',
+              text: 'No saved payment methods yet.',
             );
           }
           return ListView.builder(
@@ -123,7 +123,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                         () => widget.api.updatePaymentMethod(method.id!, {
                           'is_default': true,
                         }),
-                        'Metode utama diperbarui.',
+                        'Default payment method updated.',
                       ),
                       'edit' => _openForm(method),
                       _ => _delete(method),

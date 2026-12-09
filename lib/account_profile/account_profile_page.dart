@@ -104,13 +104,13 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
       if (mounted) {
         setState(() {
           _error = _registering && error.statusCode == 404
-              ? 'Pendaftaran lewat aplikasi belum tersedia di backend ini. Daftar melalui website Yelloved.'
+              ? 'In-app registration is not available on this backend. Please register on the Yelloved website.'
               : error.message;
         });
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Tidak dapat terhubung ke server: $error');
+        setState(() => _error = 'Unable to connect to the server: $error');
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -699,10 +699,10 @@ class _WantedPostsTabState extends State<_WantedPostsTab> {
       if (snapshot.hasError) {
         return Column(
           children: [
-            const _EmptyState('Wanted posts tidak dapat dimuat.'),
+            const _EmptyState('Could not load wanted posts.'),
             TextButton(
               onPressed: () => setState(() => _posts = _load()),
-              child: const Text('Coba lagi'),
+              child: const Text('Try again'),
             ),
           ],
         );
@@ -870,7 +870,7 @@ class _ItemsTabState extends State<_ItemsTab> {
         return Column(
           children: [
             _EmptyState('${snapshot.error}'),
-            TextButton(onPressed: _reload, child: const Text('Coba lagi')),
+            TextButton(onPressed: _reload, child: const Text('Try again')),
           ],
         );
       }
@@ -1009,7 +1009,7 @@ class _ReviewsTab extends StatelessWidget {
         return Column(
           children: [
             _EmptyState('${snapshot.error}'),
-            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            TextButton(onPressed: onRetry, child: const Text('Try again')),
           ],
         );
       }

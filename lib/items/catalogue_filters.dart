@@ -2,7 +2,7 @@ typedef CatalogueFilter = ({String label, Map<String, String> options});
 
 const catalogueFilters = <String, CatalogueFilter>{
   'category': (
-    label: 'Kategori',
+    label: 'Category',
     options: {
       'fashion': 'Fashion',
       'electronics': 'Elektronik',
@@ -14,12 +14,12 @@ const catalogueFilters = <String, CatalogueFilter>{
     },
   ),
   'condition': (
-    label: 'Kondisi',
+    label: 'Condition',
     options: {'like_new': 'Sangat Baik', 'good': 'Baik', 'fair': 'Layak Pakai'},
   ),
   'listing_type': (
     label: 'Tipe Listing',
-    options: {'sale': 'Jual', 'free': 'Gratis', 'swap': 'Tukar'},
+    options: {'sale': 'For sale', 'free': 'Free', 'swap': 'Swap'},
   ),
 };
 

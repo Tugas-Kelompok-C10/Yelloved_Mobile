@@ -192,7 +192,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       }
     } catch (_) {
       if (mounted) {
-        _showFeedback('Keranjang gagal diperbarui. Coba lagi.');
+        _showFeedback('Could not update your cart. Please try again.');
       }
     } finally {
       if (mounted) {
@@ -348,6 +348,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         return;
       }
       if (result.paymentMethod == 'cod') {
+        widget.onItemsChanged?.call();
         await Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
             builder: (_) => OrderSuccessPage(
@@ -366,6 +367,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             authorization: authorization,
             baseUrl: widget.api.baseUrl,
             itemImageUrl: detail.item.photoUrl?.toString(),
+            onPaymentCompleted: widget.onItemsChanged,
           ),
         ),
       );
@@ -403,25 +405,25 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     });
 
     widget.onItemsChanged?.call();
-    _showFeedback('Perubahan barang disimpan.');
+    _showFeedback('Item changes saved.');
   }
 
   Future<void> _confirmDelete(CatalogueItemDetail detail) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus barang?'),
+        title: const Text('Delete this item?'),
         content: Text(
-          '“${detail.item.title}” akan dihapus dari Catalogue.',
+          '“${detail.item.title}” will be removed from the Catalogue.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Ya, hapus'),
+            child: const Text('Yes, delete'),
           ),
         ],
       ),
@@ -450,7 +452,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       if (!mounted) return;
 
       widget.onItemsChanged?.call();
-      _showFeedback('Barang berhasil dihapus.');
+      _showFeedback('Item deleted successfully.');
       Navigator.of(context).pop();
     } on CatalogueWriteException catch (error) {
       if (mounted) {
@@ -459,7 +461,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     } catch (_) {
       if (mounted) {
         _showFeedback(
-          'Barang gagal dihapus. Periksa koneksi, lalu coba lagi.',
+          'Could not delete the item. Check your connection and try again.',
         );
       }
     } finally {
@@ -553,7 +555,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     if (snapshot.connectionState != ConnectionState.done) {
       return const Center(
         child: CircularProgressIndicator(
-          semanticsLabel: 'Memuat detail barang',
+          semanticsLabel: 'Loading item details',
         ),
       );
     }
@@ -589,18 +591,18 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         if (snapshot.error is CatalogueItemUnavailable)
           const CatalogueMessage(
             icon: Icons.inventory_2_outlined,
-            title: 'Barang sudah tidak tersedia.',
+            title: 'This item is no longer available.',
             detail:
-                'Barang mungkin sudah terjual atau ditarik dari Catalogue.',
+                'It may have been sold or removed from the Catalogue.',
           )
         else
           CatalogueMessage(
             icon: Icons.cloud_off_outlined,
-            title: 'Detail barang gagal dimuat.',
-            detail: 'Periksa koneksi, lalu coba lagi.',
+            title: 'Could not load item details.',
+            detail: 'Check your connection and try again.',
             action: FilledButton(
               onPressed: _retry,
-              child: const Text('Coba Lagi'),
+              child: const Text('Try again'),
             ),
           ),
       ],
@@ -652,7 +654,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             onPressed:
                 _deleting ? null : () => _confirmDelete(detail),
             icon: const Icon(Icons.delete_outline),
-            label: Text(_deleting ? 'Menghapus…' : 'Hapus'),
+            label: Text(_deleting ? 'Deleting…' : 'Delete'),
             style: _outlinedActionStyle,
           ),
         ],
@@ -936,7 +938,7 @@ class _ItemDetails extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Text('Profil penjual belum tersedia.'),
+                    Text('Seller profile is not available yet.'),
                   ],
                 ),
               ),
@@ -1009,7 +1011,7 @@ class _ItemDetails extends StatelessWidget {
           children: [
             _UnavailableDetail(
               message:
-                  'Barang lain dari penjual ini belum tersedia di aplikasi.',
+              'More items from this seller are not available in the app yet.',
             ),
           ],
         ),
@@ -1033,7 +1035,7 @@ class _ItemDetails extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Profil dan kontak penjual belum terhubung di aplikasi.',
+              'Seller profile and contact details are not available in the app yet.',
             ),
           ],
         ),

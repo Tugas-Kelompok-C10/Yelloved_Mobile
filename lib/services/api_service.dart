@@ -8,25 +8,25 @@ import '../core/api_config.dart';
 class ApiService {
   static const String baseUrl = ApiConfig.baseUrl;
 
-  // Menyimpan token autentikasi
+  // Save the authentication token.
   static Future<void> saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_token', token);
   }
 
-  // Mengambil token autentikasi
+  // Retrieve the authentication token.
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('auth_token');
   }
 
-  // Menghapus token saat logout
+  // Remove the token on sign-out.
   static Future<void> removeToken() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
   }
 
-  // Membuat header untuk request API
+  // Build headers for API requests.
   static Future<Map<String, String>> getHeaders() async {
     final token = await getToken();
 
@@ -36,7 +36,7 @@ class ApiService {
     };
   }
 
-  // Mengirim request GET
+  // Send a GET request.
   static Future<http.Response> get(String endpoint) async {
     final headers = await getHeaders();
 
@@ -46,7 +46,7 @@ class ApiService {
     );
   }
 
-  // Mengirim request POST
+  // Send a POST request.
   static Future<http.Response> post(
     String endpoint,
     Map<String, dynamic> body,

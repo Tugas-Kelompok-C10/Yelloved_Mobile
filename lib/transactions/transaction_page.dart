@@ -22,7 +22,7 @@ class _TransactionPageState extends State<TransactionPage>
   late TabController _tabController;
 
   final List<Map<String, String>> statusFilters = [
-    {'label': 'Semua', 'value': 'all'},
+    {'label': 'All', 'value': 'all'},
     {'label': 'Pending', 'value': 'pending'},
     {'label': 'Processing', 'value': 'processing'},
     {'label': 'Completed', 'value': 'completed'},
@@ -57,11 +57,11 @@ class _TransactionPageState extends State<TransactionPage>
     } else if (response.statusCode == 401 ||
         response.statusCode == 403) {
       throw Exception(
-        'Sesi login tidak valid. Silakan login kembali.',
+        'Your session is invalid. Please sign in again.',
       );
     } else {
       throw Exception(
-        'Gagal mengambil transaksi: ${response.statusCode}',
+        'Could not load transactions: ${response.statusCode}',
       );
     }
   }
@@ -148,9 +148,9 @@ class _TransactionPageState extends State<TransactionPage>
             child: Text(
               status == 'all'
                   ? type == 'bought'
-                      ? 'Belum ada transaksi pembelian.'
-                      : 'Belum ada transaksi penjualan.'
-                  : 'Tidak ada transaksi dengan status ${status.toUpperCase()}.',
+                      ? 'You have no purchases yet.'
+                      : 'You have no sales yet.'
+                  : 'No transactions with ${status.toUpperCase()} status.',
               textAlign: TextAlign.center,
             ),
           );
@@ -217,7 +217,7 @@ class _TransactionPageState extends State<TransactionPage>
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Text(
-                    'Lihat Detail',
+                    'View details',
                     style: TextStyle(
                       color: AppColors.violet,
                       fontWeight: FontWeight.bold,
@@ -311,11 +311,11 @@ class _TransactionPageState extends State<TransactionPage>
           tabs: const [
             Tab(
               icon: Icon(Icons.shopping_bag_outlined),
-              text: 'Pembelian',
+              text: 'Purchases',
             ),
             Tab(
               icon: Icon(Icons.storefront_outlined),
-              text: 'Penjualan',
+              text: 'Sales',
             ),
           ],
         ),

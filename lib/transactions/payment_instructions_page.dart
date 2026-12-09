@@ -18,12 +18,14 @@ class PaymentInstructionsPage extends StatefulWidget {
     required this.authorization,
     required this.baseUrl,
     this.itemImageUrl,
+    this.onPaymentCompleted,
   });
 
   final DirectCheckoutResult result;
   final String authorization;
   final String baseUrl;
   final String? itemImageUrl;
+  final VoidCallback? onPaymentCompleted;
 
   @override
   State<PaymentInstructionsPage> createState() =>
@@ -92,6 +94,7 @@ class _PaymentInstructionsPageState extends State<PaymentInstructionsPage> {
       setState(() => _paymentStatus = status);
       if (_isPaid) {
         _statusTimer?.cancel();
+        widget.onPaymentCompleted?.call();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _openTransactions();
         });
@@ -238,7 +241,7 @@ class _PaymentInstructionsPageState extends State<PaymentInstructionsPage> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              'Menunggu pembayaran. Status diperiksa otomatis.',
+                              'Waiting for payment. Status is checked automatically.',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ),
@@ -661,7 +664,7 @@ class _PaymentInstructionsPageState extends State<PaymentInstructionsPage> {
                         Expanded(
                           child: SelectableText(
                             accountNumber.isEmpty
-                                ? 'Nomor VA belum tersedia.'
+                                ? 'Virtual Account number is not available yet.'
                                 : accountNumber,
                             style: Theme.of(context)
                                 .textTheme

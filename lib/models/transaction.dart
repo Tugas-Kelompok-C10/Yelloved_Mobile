@@ -8,7 +8,7 @@ class Transaction {
   final String paymentStatus;
   final String transactionStatus;
 
-  // Detail transaksi
+  // Transaction details.
   final String shippingAddress;
   final String codMeetingLocation;
   final DateTime? codMeetingTime;

@@ -87,7 +87,7 @@ class _ItemsPageState extends State<ItemsPage> {
     if (!mounted || created != true) return;
     _reload();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Barang berhasil ditambahkan.')),
+      const SnackBar(content: Text('Item added successfully.')),
     );
   }
 

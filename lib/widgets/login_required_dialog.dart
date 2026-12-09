@@ -12,7 +12,7 @@ class LoginRequiredDialog extends StatelessWidget {
       backgroundColor: AppColors.lightYellow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Text('Login required'),
-      content: Text('Kamu harus login dulu untuk $action.'),
+      content: Text('Please sign in to $action.'),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
