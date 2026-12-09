@@ -8,7 +8,7 @@ import 'package:yelloved_mobile/widgets/top_nav.dart';
 import 'matching_api.dart';
 import 'matching_models.dart';
 
-/// Item matching dashboard: the four tabs from the web, read-only for now.
+/// Item matching dashboard: the four tabs from the web.
 class MatchingPage extends StatefulWidget {
   const MatchingPage({super.key, this.api});
 
@@ -22,6 +22,8 @@ class MatchingPage extends StatefulWidget {
 class _MatchingPageState extends State<MatchingPage> {
   MatchingApi? _api;
 
+  /// Bumped after every successful action. One action can change rows in
+  /// other tabs too (e.g. accepting rejects other requests), so every tab
   /// reloads when this changes.
   final _revision = ValueNotifier<int>(0);
 
@@ -57,7 +59,9 @@ class _MatchingPageState extends State<MatchingPage> {
                     for (final tab in MatchingTab.values)
                       _TabContent(
                         // Rebuild lists when the account changes.
-                        key: ValueKey('${tab.key}-${session.authorizationHeader.hashCode}'),
+                        key: ValueKey(
+                          '${tab.key}-${session.authorizationHeader.hashCode}',
+                        ),
                         tab: tab,
                         api: _api!,
                         revision: _revision,
@@ -200,7 +204,9 @@ class _TabContentState extends State<_TabContent>
   Future<void> _refresh() async {
     if (!mounted) return;
     final future = widget.api.fetchDashboard(widget.tab);
-    setState(() => _future = future);
+    setState(() {
+      _future = future;
+    });
     try {
       await future;
     } catch (_) {
@@ -783,7 +789,9 @@ class _ErrorState extends StatelessWidget {
             const Icon(Icons.error_outline, size: 40, color: AppColors.error),
             const SizedBox(height: 12),
             Text(
-              expired ? 'Your session has expired. Please log in again.' : '$error',
+              expired
+                  ? 'Your session has expired. Please log in again.'
+                  : '$error',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -818,8 +826,18 @@ String? formatRupiah(String? value) {
 }
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// Local date, e.g. "7 Dec 2026, 20:30".
