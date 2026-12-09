@@ -2,13 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:yelloved_mobile/cart/cart_api.dart';
 import 'package:yelloved_mobile/cart/cart_page.dart';
-import 'package:yelloved_mobile/cart/cart_checkout_dialog.dart';
 import 'package:yelloved_mobile/chat/chat_api.dart';
 import 'package:yelloved_mobile/chat/chat_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/item_matching/matching_api.dart';
-import 'package:yelloved_mobile/transactions/buy_payment_dialog.dart';
 import 'package:yelloved_mobile/transactions/direct_checkout_api.dart';
+import 'package:yelloved_mobile/transactions/checkout_page.dart';
 import 'package:yelloved_mobile/transactions/payment_instructions_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
@@ -388,104 +387,33 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
       if (authorization == null) return;
 
-      final checkoutApi = DirectCheckoutApi(
-        baseUrl: widget.api.baseUrl,
-      );
-
-      try {
-        var addresses = <CheckoutAddressOption>[];
-
-        try {
-          addresses = await checkoutApi.fetchAddresses(
+      final result = await Navigator.of(context).push<DirectCheckoutResult>(
+        MaterialPageRoute<DirectCheckoutResult>(
+          builder: (_) => CheckoutPage(
+            item: detail.item,
             authorization: authorization,
-          );
-        } catch (_) {
-          addresses = <CheckoutAddressOption>[];
-        }
-
-        if (!mounted ||
-            session.authorizationHeader != authorization) {
-          return;
-        }
-
-        final selection = await showDialog<BuyPaymentSelection>(
-          context: context,
-          builder: (_) => BuyPaymentDialog(
-            total: detail.item.price,
-            addresses: addresses,
+            baseUrl: widget.api.baseUrl,
           ),
-        );
-
-        if (selection == null ||
-            !mounted ||
-            session.authorizationHeader != authorization) {
-          return;
-        }
-
-        String? meetingLocation;
-        DateTime? meetingTime;
-
-        if (selection.paymentMethod == 'cod') {
-          final meetup =
-              await showDialog<({String location, DateTime time})>(
-            context: context,
-            builder: (_) => CartCheckoutDialog(
-              total: detail.item.price,
-            ),
-          );
-
-          if (meetup == null ||
-              !mounted ||
-              session.authorizationHeader != authorization) {
-            return;
-          }
-
-          meetingLocation = meetup.location;
-          meetingTime = meetup.time;
-        }
-
-        final result = await checkoutApi.checkoutItem(
-          itemId: detail.item.id,
-          authorization: authorization,
-          paymentMethod: selection.paymentMethod,
-          addressId: selection.addressId,
-          bankCode: selection.bankCode,
-          meetingLocation: meetingLocation,
-          meetingTime: meetingTime,
-        );
-
-        if (!mounted ||
-            session.authorizationHeader != authorization) {
-          return;
-        }
-
-        if (result.paymentMethod == 'cod') {
-          _showFeedback('Order placed: ${result.orderId}');
-          return;
-        }
-
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => PaymentInstructionsPage(
-              result: result,
-              authorization: authorization,
-              baseUrl: widget.api.baseUrl,
-            ),
-          ),
-        );
-      } on DirectCheckoutException catch (error) {
-        if (mounted) {
-          _showFeedback(error.message);
-        }
-      } catch (_) {
-        if (mounted) {
-          _showFeedback(
-            'Checkout gagal diproses. Periksa koneksi dan coba lagi.',
-          );
-        }
-      } finally {
-        checkoutApi.close();
+        ),
+      );
+      if (result == null ||
+          !mounted ||
+          session.authorizationHeader != authorization) {
+        return;
       }
+      if (result.paymentMethod == 'cod') {
+        _showFeedback('Order placed: ${result.orderId}');
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentInstructionsPage(
+            result: result,
+            authorization: authorization,
+            baseUrl: widget.api.baseUrl,
+          ),
+        ),
+      );
     });
   }
 
