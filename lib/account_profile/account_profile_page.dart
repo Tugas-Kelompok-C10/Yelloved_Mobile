@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:yelloved_mobile/account_profile/account_api.dart';
-import 'package:yelloved_mobile/account_profile/addresses_page.dart';
-import 'package:yelloved_mobile/account_profile/change_password_page.dart';
-import 'package:yelloved_mobile/account_profile/edit_profile_page.dart';
-import 'package:yelloved_mobile/account_profile/payment_methods_page.dart';
+import 'package:yelloved_mobile/account_profile/account_models.dart';
+import 'package:yelloved_mobile/account_profile/account_settings_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
-import 'package:yelloved_mobile/items/items_page.dart';
-import 'package:yelloved_mobile/transactions/transaction_page.dart';
-import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
+import 'package:yelloved_mobile/item_matching/item_matching.dart'
+    show formatRupiah;
+import 'package:yelloved_mobile/items/catalogue_api.dart';
+import 'package:yelloved_mobile/items/item_create_page.dart';
+import 'package:yelloved_mobile/items/item_detail_page.dart';
+import 'package:yelloved_mobile/theme/app_colors.dart';
+import 'package:yelloved_mobile/theme/app_sizes.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
+import 'package:yelloved_mobile/widgets/top_nav.dart';
 
 class AccountProfilePage extends StatefulWidget {
   const AccountProfilePage({super.key});
@@ -30,6 +36,8 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   String? _error;
   String? _profileName;
   String? _profileUsername;
+  _ProfileTab _tab = _ProfileTab.posted;
+  Future<ReviewSummary>? _reviews;
 
   bool get _signedIn => _session.isAuthenticated;
 
@@ -48,6 +56,8 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     } else if (!_signedIn) {
       _profileName = null;
       _profileUsername = null;
+      _reviews = null;
+      _tab = _ProfileTab.posted;
     }
   }
 
@@ -134,32 +144,20 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     }
   }
 
-  Future<void> _logout() async {
-    await _api.logout();
-    if (!mounted) return;
-    setState(() {
-      _profileName = null;
-      _profileUsername = null;
-      _passwordController.clear();
-      _error = null;
-    });
-  }
-
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Account & Profile'),
-      actions: [
-        if (_signedIn)
-          IconButton(
-            tooltip: 'Sign out',
-            onPressed: _logout,
-            icon: const Icon(Icons.logout),
+  Widget build(BuildContext context) => _signedIn
+      ? Scaffold(
+          body: Column(
+            children: [
+              const CustomTopNav(),
+              Expanded(child: _buildProfile()),
+            ],
           ),
-      ],
-    ),
-    body: _signedIn ? _buildProfile() : _buildAuthForm(),
-  );
+        )
+      : Scaffold(
+          appBar: AppBar(title: const Text('Account & Profile')),
+          body: _buildAuthForm(),
+        );
 
   Widget _buildAuthForm() => Center(
     child: SingleChildScrollView(
@@ -287,16 +285,12 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   );
 
   Widget _buildProfile() {
-    final name = _profileName ?? 'Account';
-    final initials = name
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .take(2)
-        .map((part) => part[0].toUpperCase())
-        .join();
+    final username = _profileUsername ?? '';
+    final name = _profileName;
     final photo = _session.profile?['photo']?.toString();
+    final reviews = _reviews ??= _api.getReviews();
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       children: [
         if (_error != null) ...[
           Text(
@@ -305,142 +299,765 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
           ),
           const SizedBox(height: 12),
         ],
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                CircleAvatar(
-                  radius: 38,
-                  foregroundImage: photo == null || photo.isEmpty
-                      ? null
-                      : NetworkImage(photo),
-                  child: Text(initials, style: const TextStyle(fontSize: 24)),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  name,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                Text('@${_profileUsername ?? ''}'),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: _loading
-                      ? null
-                      : () => _openPage(EditProfilePage(api: _api)),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit profile'),
-                ),
-              ],
+        _ProfileCard(
+          username: username,
+          fullName: name != null && name != username ? name : null,
+          photoUrl: photo == null || photo.isEmpty ? null : photo,
+          reviews: reviews,
+          onEditProfile: () => _openPage(AccountSettingsPage(api: _api)),
+          onAddItem: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => ItemCreatePage(api: CatalogueApi()),
             ),
           ),
         ),
         const SizedBox(height: 20),
-        Text(
-          'Account settings',
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
+        _ProfileTabs(
+          selected: _tab,
+          onSelected: (tab) => setState(() => _tab = tab),
         ),
-        const SizedBox(height: 8),
-        _SettingsTile(
-          icon: Icons.location_on_outlined,
-          title: 'My addresses',
-          subtitle: 'Delivery and meet-up addresses',
-          onTap: () => _openPage(AddressesPage(api: _api)),
-        ),
-        _SettingsTile(
-          icon: Icons.account_balance_wallet_outlined,
-          title: 'Payment methods',
-          subtitle: 'Bank accounts and e-wallets',
-          onTap: () => _openPage(PaymentMethodsPage(api: _api)),
-        ),
-        _SettingsTile(
-          icon: Icons.lock_outline,
-          title: 'Change password',
-          subtitle: 'Keep your account secure',
-          onTap: () => _openPage(ChangePasswordPage(api: _api)),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'Your activity',
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        const _ActivityTile(
-          icon: Icons.inventory_2_outlined,
-          title: 'My items',
-          subtitle: 'Items you have posted',
-          page: ItemsPage(),
-        ),
-        const _ActivityTile(
-          icon: Icons.push_pin_outlined,
-          title: 'My wanted posts',
-          subtitle: 'Things you are looking for',
-          page: WantedBoardPage(),
-        ),
-        const _ActivityTile(
-          icon: Icons.receipt_long_outlined,
-          title: 'Transactions',
-          subtitle: 'Your completed and ongoing transactions',
-          page: TransactionPage(),
-        ),
+        const SizedBox(height: 16),
+        switch (_tab) {
+          _ProfileTab.wanted => _WantedPostsTab(session: _session),
+          _ProfileTab.posted => _ItemsTab(
+            key: const ValueKey(_ProfileTab.posted),
+            load: _api.listPostedItems,
+            emptyText: 'No items listed yet',
+          ),
+          _ProfileTab.favorites => _ItemsTab(
+            key: const ValueKey(_ProfileTab.favorites),
+            load: _api.listFavoriteItems,
+            emptyText: 'No favorite items yet',
+          ),
+          _ProfileTab.reviews => _ReviewsTab(
+            reviews: reviews,
+            onRetry: () => setState(() => _reviews = _api.getReviews()),
+          ),
+        },
       ],
     );
   }
 }
 
-class _ActivityTile extends StatelessWidget {
-  const _ActivityTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.page,
+enum _ProfileTab { posted, wanted, favorites, reviews }
+
+/// Banner, avatar and actions, laid out like the website's public profile.
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({
+    required this.username,
+    required this.fullName,
+    required this.photoUrl,
+    required this.reviews,
+    required this.onEditProfile,
+    required this.onAddItem,
   });
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget page;
+  final String username;
+  final String? fullName;
+  final String? photoUrl;
+  final Future<ReviewSummary> reviews;
+  final VoidCallback onEditProfile;
+  final VoidCallback onAddItem;
+
+  static const _bannerHeight = 96.0;
+  static const _avatarSize = 92.0;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => Navigator.push<void>(
-        context,
-        MaterialPageRoute<void>(builder: (_) => page),
+  Widget build(BuildContext context) {
+    final initial = username.isEmpty ? '?' : username[0].toUpperCase();
+    final photo = photoUrl;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.lightPaper,
+        borderRadius: BorderRadius.circular(AppSizes.radius),
+        border: Border.all(color: AppColors.border, width: 1.5),
       ),
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: _bannerHeight,
+                color: AppColors.text,
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                child: Stack(
+                  children: [
+                    const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.recycling, size: 20),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Preloved things, new stories.',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Positioned(
+                      right: -8,
+                      bottom: -18,
+                      child: Icon(
+                        Icons.autorenew,
+                        size: 88,
+                        color: AppColors.violet.withValues(alpha: .1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    FilledButton(
+                      onPressed: onEditProfile,
+                      child: const Text('Edit profile'),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      tooltip: 'Add item',
+                      onPressed: onAddItem,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.violet,
+                        foregroundColor: AppColors.text,
+                      ),
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          username,
+                          style: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const _ItemSaverBadge(),
+                      ],
+                    ),
+                    if (fullName != null) ...[
+                      const SizedBox(height: 2),
+                      Text(fullName!, style: const TextStyle(fontSize: 16)),
+                    ],
+                    FutureBuilder<ReviewSummary>(
+                      future: reviews,
+                      builder: (context, snapshot) => snapshot.hasData
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                snapshot.data!.label,
+                                style: const TextStyle(color: AppColors.gray),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Positioned(
+            left: 20,
+            top: _bannerHeight - _avatarSize / 2,
+            child: Container(
+              width: _avatarSize,
+              height: _avatarSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.violet,
+                border: Border.all(color: AppColors.lightPaper, width: 5),
+              ),
+              clipBehavior: Clip.antiAlias,
+              alignment: Alignment.center,
+              child: photo == null
+                  ? Text(
+                      initial,
+                      style: const TextStyle(
+                        color: AppColors.text,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    )
+                  : Image.network(
+                      photo,
+                      width: _avatarSize,
+                      height: _avatarSize,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Text(
+                        initial,
+                        style: const TextStyle(
+                          color: AppColors.text,
+                          fontSize: 40,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemSaverBadge extends StatelessWidget {
+  const _ItemSaverBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: AppColors.text,
+      borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.recycling, size: 14),
+        SizedBox(width: 4),
+        Text(
+          'Item Saver',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+      ],
     ),
   );
 }
 
-class _SettingsTile extends StatelessWidget {
-  const _SettingsTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
+class _ProfileTabs extends StatelessWidget {
+  const _ProfileTabs({required this.selected, required this.onSelected});
+
+  final _ProfileTab selected;
+  final ValueChanged<_ProfileTab> onSelected;
+
+  static const _labels = {
+    _ProfileTab.posted: 'Posted',
+    _ProfileTab.wanted: 'Wanted',
+    _ProfileTab.favorites: 'Favorites',
+    _ProfileTab.reviews: 'Reviews',
+  };
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (final entry in _labels.entries)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: _TabPill(
+              label: entry.value,
+              icon: entry.key == _ProfileTab.favorites ? Icons.favorite : null,
+              selected: entry.key == selected,
+              onTap: () => onSelected(entry.key),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _TabPill extends StatelessWidget {
+  const _TabPill({
+    required this.label,
+    required this.selected,
     required this.onTap,
+    this.icon,
   });
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
+  final String label;
+  final IconData? icon;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.text : AppColors.gray;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? AppColors.violet : Colors.transparent,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: color),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+    decoration: BoxDecoration(
+      color: AppColors.lightPaper,
+      borderRadius: BorderRadius.circular(AppSizes.radius),
+      border: Border.all(color: AppColors.border, width: 1.5),
     ),
+    child: Text(
+      message,
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 16),
+    ),
+  );
+}
+
+/// The signed-in user's own wanted posts, loaded only when the tab opens.
+class _WantedPostsTab extends StatefulWidget {
+  const _WantedPostsTab({required this.session});
+
+  final AppSession session;
+
+  @override
+  State<_WantedPostsTab> createState() => _WantedPostsTabState();
+}
+
+class _WantedPostsTabState extends State<_WantedPostsTab> {
+  late final WantedApi _api = WantedApi(session: widget.session);
+  late Future<List<WantedPost>> _posts = _load();
+
+  Future<List<WantedPost>> _load() => _api.fetchWantedPosts(mine: true);
+
+  @override
+  void dispose() {
+    _api.close();
+    super.dispose();
+  }
+
+  Future<void> _open(WantedPost post) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => WantedPostDetailPage(post: post, isOwner: true),
+      ),
+    );
+    if (mounted) setState(() => _posts = _load());
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<WantedPost>>(
+    future: _posts,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (snapshot.hasError) {
+        return Column(
+          children: [
+            const _EmptyState('Wanted posts tidak dapat dimuat.'),
+            TextButton(
+              onPressed: () => setState(() => _posts = _load()),
+              child: const Text('Coba lagi'),
+            ),
+          ],
+        );
+      }
+      final posts = snapshot.data ?? const [];
+      if (posts.isEmpty) return const _EmptyState('No wanted posts yet');
+      return GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: posts.length,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 260,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: .62,
+        ),
+        itemBuilder: (context, index) =>
+            _WantedCard(post: posts[index], onTap: () => _open(posts[index])),
+      );
+    },
+  );
+}
+
+class _WantedCard extends StatelessWidget {
+  const _WantedCard({required this.post, required this.onTap});
+
+  final WantedPost post;
+  final VoidCallback onTap;
+
+  static String _label(String value) => value.isEmpty
+      ? value
+      : value
+            .split('_')
+            .map(
+              (w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}',
+            )
+            .join(' ');
+
+  @override
+  Widget build(BuildContext context) {
+    final location = post.location.trim().isEmpty
+        ? 'Location not provided'
+        : post.location;
+    return Material(
+      color: AppColors.lightPaper,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSizes.radius),
+        side: const BorderSide(color: AppColors.border, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 5,
+              child: ColoredBox(
+                color: AppColors.lightBlue,
+                child: Center(
+                  child: Transform.rotate(
+                    angle: .65,
+                    child: const Icon(
+                      Icons.push_pin_outlined,
+                      size: 40,
+                      color: AppColors.violet,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 6,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Wanted · ${_label(post.category)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.gray,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      post.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      formatRupiah(post.budget) ?? 'Flexible budget',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '$location · ${_label(post.status)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.gray,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grid of catalogue items for the Posted and Favorites tabs.
+class _ItemsTab extends StatefulWidget {
+  const _ItemsTab({super.key, required this.load, required this.emptyText});
+
+  final Future<List<CatalogueItem>> Function() load;
+  final String emptyText;
+
+  @override
+  State<_ItemsTab> createState() => _ItemsTabState();
+}
+
+class _ItemsTabState extends State<_ItemsTab> {
+  final _catalogue = CatalogueApi();
+  late Future<List<CatalogueItem>> _items = widget.load();
+
+  @override
+  void dispose() {
+    _catalogue.close();
+    super.dispose();
+  }
+
+  void _reload() => setState(() => _items = widget.load());
+
+  Future<void> _open(CatalogueItem item) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ItemDetailPage(itemId: item.id, api: _catalogue),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<CatalogueItem>>(
+    future: _items,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (snapshot.hasError) {
+        return Column(
+          children: [
+            _EmptyState('${snapshot.error}'),
+            TextButton(onPressed: _reload, child: const Text('Coba lagi')),
+          ],
+        );
+      }
+      final items = snapshot.data ?? const [];
+      if (items.isEmpty) return _EmptyState(widget.emptyText);
+      return GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: items.length,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 260,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: .62,
+        ),
+        itemBuilder: (context, index) =>
+            _ItemCard(item: items[index], onTap: () => _open(items[index])),
+      );
+    },
+  );
+}
+
+class _ItemCard extends StatelessWidget {
+  const _ItemCard({required this.item, required this.onTap});
+
+  final CatalogueItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = item.photoUrl;
+    const placeholder = ColoredBox(
+      color: AppColors.lightBlue,
+      child: Center(
+        child: Icon(Icons.image_outlined, size: 40, color: AppColors.violet),
+      ),
+    );
+    return Material(
+      color: AppColors.lightPaper,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSizes.radius),
+        side: const BorderSide(color: AppColors.border, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 5,
+              child: photo == null
+                  ? placeholder
+                  : Image.network(
+                      photo.toString(),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => placeholder,
+                    ),
+            ),
+            Expanded(
+              flex: 4,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.price,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const Spacer(),
+                    Text(
+                      item.location,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.gray,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewsTab extends StatelessWidget {
+  const _ReviewsTab({required this.reviews, required this.onRetry});
+
+  final Future<ReviewSummary> reviews;
+  final VoidCallback onRetry;
+
+  static const _months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static String _date(DateTime date) {
+    final local = date.toLocal();
+    return '${local.day} ${_months[local.month - 1]} ${local.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<ReviewSummary>(
+    future: reviews,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (snapshot.hasError) {
+        return Column(
+          children: [
+            _EmptyState('${snapshot.error}'),
+            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+          ],
+        );
+      }
+      final list = snapshot.data?.reviews ?? const <ProfileReview>[];
+      if (list.isEmpty) return const _EmptyState('No reviews yet');
+      return Column(
+        children: [
+          for (final review in list)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.lightPaper,
+                borderRadius: BorderRadius.circular(AppSizes.radius),
+                border: Border.all(color: AppColors.border, width: 1.5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          review.reviewer,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (review.createdAt != null)
+                        Text(
+                          _date(review.createdAt!),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.gray,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    review.stars,
+                    semanticsLabel: '${review.rating} out of 5 stars',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      color: AppColors.boardWood,
+                    ),
+                  ),
+                  if (review.comment.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(review.comment),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      );
+    },
   );
 }

@@ -3,9 +3,16 @@ import 'package:yelloved_mobile/account_profile/account_api.dart';
 import 'package:yelloved_mobile/account_profile/account_ui.dart';
 
 class ChangePasswordPage extends StatefulWidget {
-  const ChangePasswordPage({super.key, required this.api});
+  const ChangePasswordPage({
+    super.key,
+    required this.api,
+    this.embedded = false,
+  });
 
   final AccountApi api;
+
+  /// Shown as a tab inside AccountSettingsPage: no app bar of its own.
+  final bool embedded;
 
   @override
   State<ChangePasswordPage> createState() => _ChangePasswordPageState();
@@ -37,7 +44,13 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       );
       if (!mounted) return;
       showAccountSnack(context, 'Password berhasil diubah.');
-      Navigator.pop(context);
+      if (widget.embedded) {
+        _old.clear();
+        _new.clear();
+        _confirm.clear();
+      } else {
+        Navigator.pop(context);
+      }
     } catch (error) {
       if (mounted) showAccountSnack(context, accountErrorMessage(error));
     } finally {
@@ -47,7 +60,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Change password')),
+    appBar: widget.embedded
+        ? null
+        : AppBar(title: const Text('Change password')),
     body: Form(
       key: _formKey,
       child: ListView(

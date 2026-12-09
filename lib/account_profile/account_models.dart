@@ -97,3 +97,55 @@ class PaymentMethod {
     'is_default': isDefault,
   };
 }
+
+/// One review the signed-in user received as a seller.
+class ProfileReview {
+  const ProfileReview({
+    required this.reviewer,
+    required this.rating,
+    required this.comment,
+    required this.createdAt,
+  });
+
+  factory ProfileReview.fromJson(Map<String, dynamic> json) => ProfileReview(
+    reviewer: _str(json['reviewer']),
+    rating: (json['rating'] as num?)?.toInt().clamp(0, 5) ?? 0,
+    comment: _str(json['comment']),
+    createdAt: DateTime.tryParse(_str(json['created_at'])),
+  );
+
+  final String reviewer;
+  final int rating;
+  final String comment;
+  final DateTime? createdAt;
+
+  String get stars => '★' * rating + '☆' * (5 - rating);
+}
+
+/// The seller summary shown on the profile, as on the website.
+class ReviewSummary {
+  const ReviewSummary({
+    required this.score,
+    required this.count,
+    required this.reviews,
+  });
+
+  factory ReviewSummary.fromJson(Map<String, dynamic> json) => ReviewSummary(
+    score: (json['review_score'] as num?)?.toDouble(),
+    count: (json['review_count'] as num?)?.toInt() ?? 0,
+    reviews: [
+      for (final entry in (json['reviews'] as List? ?? const []))
+        if (entry is Map)
+          ProfileReview.fromJson(Map<String, dynamic>.from(entry)),
+    ],
+  );
+
+  final double? score;
+  final int count;
+  final List<ProfileReview> reviews;
+
+  /// "4.5 ★ (2 reviews)" or "No reviews yet".
+  String get label => count == 0 || score == null
+      ? 'No reviews yet'
+      : '${score!.toStringAsFixed(1)} ★ ($count review${count == 1 ? '' : 's'})';
+}
