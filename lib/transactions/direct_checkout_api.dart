@@ -1,0 +1,416 @@
+
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+// ============================================================
+// CHECKOUT ADDRESS MODEL
+// ============================================================
+
+class CheckoutAddressOption {
+  const CheckoutAddressOption({
+    required this.id,
+    required this.label,
+    required this.recipientName,
+    required this.phoneNumber,
+    required this.streetAddress,
+    required this.city,
+    required this.province,
+    required this.postalCode,
+    required this.isDefault,
+  });
+
+  final int id;
+  final String label;
+  final String recipientName;
+  final String phoneNumber;
+  final String streetAddress;
+  final String city;
+  final String province;
+  final String postalCode;
+  final bool isDefault;
+
+  String get displayText {
+    final parts = [
+      streetAddress,
+      city,
+      province,
+      postalCode,
+    ].where((part) => part.trim().isNotEmpty).join(', ');
+
+    final prefix = label.trim().isEmpty
+        ? recipientName
+        : '$label • $recipientName';
+
+    return parts.isEmpty ? prefix : '$prefix\n$parts';
+  }
+
+  factory CheckoutAddressOption.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    final idValue = json['id'];
+
+    final int? parsedId = idValue is num
+        ? idValue.toInt()
+        : int.tryParse(idValue?.toString() ?? '');
+
+    if (parsedId == null) {
+      throw const FormatException(
+        'ID alamat tidak valid.',
+      );
+    }
+
+    final defaultValue = json['is_default'];
+
+    final bool parsedDefault =
+        defaultValue == true ||
+        defaultValue == 1 ||
+        defaultValue?.toString().toLowerCase() == 'true';
+
+    return CheckoutAddressOption(
+      id: parsedId,
+      label: json['label']?.toString() ?? 'Alamat',
+      recipientName:
+          json['recipient_name']?.toString() ?? '',
+      phoneNumber:
+          json['phone_number']?.toString() ?? '',
+      streetAddress:
+          json['street_address']?.toString() ?? '',
+      city: json['city']?.toString() ?? '',
+      province: json['province']?.toString() ?? '',
+      postalCode:
+          json['postal_code']?.toString() ?? '',
+      isDefault: parsedDefault,
+    );
+  }
+}
+
+// ============================================================
+// CHECKOUT RESULT MODEL
+// ============================================================
+
+class DirectCheckoutResult {
+  const DirectCheckoutResult({
+    required this.orderId,
+    required this.itemName,
+    required this.totalAmount,
+    required this.paymentMethod,
+    this.qrCodeUrl,
+    this.virtualAccountBank,
+    this.virtualAccountNumber,
+    this.virtualAccountBillKey,
+    this.virtualAccountBillerCode,
+    this.expiryTime,
+  });
+
+  final String orderId;
+  final String itemName;
+  final String totalAmount;
+  final String paymentMethod;
+
+  final String? qrCodeUrl;
+  final String? virtualAccountBank;
+  final String? virtualAccountNumber;
+  final String? virtualAccountBillKey;
+  final String? virtualAccountBillerCode;
+  final DateTime? expiryTime;
+
+  factory DirectCheckoutResult.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    DateTime? expiry;
+
+    final expiryRaw = json['expiry_time']?.toString();
+
+    if (expiryRaw != null && expiryRaw.isNotEmpty) {
+      expiry = DateTime.tryParse(expiryRaw);
+    }
+
+    return DirectCheckoutResult(
+      orderId: json['order_id']?.toString() ?? '',
+      itemName: json['item_name']?.toString() ?? '',
+      totalAmount:
+          json['total_amount']?.toString() ?? '0',
+      paymentMethod:
+          json['payment_method']?.toString() ?? '',
+      qrCodeUrl: json['qr_code_url']?.toString(),
+      virtualAccountBank:
+          json['virtual_account_bank']?.toString(),
+      virtualAccountNumber:
+          json['virtual_account_number']?.toString(),
+      virtualAccountBillKey:
+          json['virtual_account_bill_key']?.toString(),
+      virtualAccountBillerCode:
+          json['virtual_account_biller_code']?.toString(),
+      expiryTime: expiry,
+    );
+  }
+}
+
+// ============================================================
+// CHECKOUT EXCEPTION
+// ============================================================
+
+class DirectCheckoutException implements Exception {
+  const DirectCheckoutException(
+    this.message, {
+    this.statusCode,
+  });
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+// ============================================================
+// DIRECT CHECKOUT API
+// ============================================================
+
+class DirectCheckoutApi {
+  DirectCheckoutApi({
+    required String baseUrl,
+    http.Client? client,
+  })  : _baseUrl = baseUrl,
+        _client = client ?? http.Client(),
+        _ownsClient = client == null;
+
+  final String _baseUrl;
+  final http.Client _client;
+  final bool _ownsClient;
+
+  // ----------------------------------------------------------
+  // API URL
+  // ----------------------------------------------------------
+
+  Uri _resolve(String path) {
+    return Uri.parse(_baseUrl).resolve(path);
+  }
+
+  // ----------------------------------------------------------
+  // REQUEST HEADERS
+  // ----------------------------------------------------------
+
+  Map<String, String> _headers(String authorization) {
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': authorization,
+    };
+  }
+
+  // ----------------------------------------------------------
+  // FETCH SAVED ADDRESSES
+  // ----------------------------------------------------------
+
+  Future<List<CheckoutAddressOption>> fetchAddresses({
+    required String authorization,
+  }) async {
+    // IMPORTANT:
+    // Use the SAME endpoint as Account > Addresses.
+    //
+    // AccountApi.addressesPath:
+    // /account/api/mobile/addresses/
+
+    final uri = _resolve(
+      '/account/api/mobile/addresses/',
+    );
+
+    final response = await _client
+        .get(
+          uri,
+          headers: _headers(authorization),
+        )
+        .timeout(
+          const Duration(seconds: 15),
+        );
+
+    final data = _decode(response);
+
+    if (response.statusCode != 200) {
+      throw DirectCheckoutException(
+        _message(
+          data,
+          'Gagal memuat alamat pengiriman.',
+        ),
+        statusCode: response.statusCode,
+      );
+    }
+
+    // Support multiple response formats:
+    //
+    // 1. {"results": [...]}
+    // 2. {"data": [...]}
+    // 3. {"data": {"results": [...]}}
+    // 4. Direct list: [...]
+
+    dynamic results = data['results'] ?? data['data'];
+
+    if (results is Map) {
+      results = results['results'] ?? results['data'];
+    }
+
+    if (results is! List) {
+      throw const DirectCheckoutException(
+        'Format daftar alamat tidak valid.',
+      );
+    }
+
+    final addresses = <CheckoutAddressOption>[];
+
+    for (final entry in results) {
+      if (entry is! Map) continue;
+
+      try {
+        addresses.add(
+          CheckoutAddressOption.fromJson(
+            Map<String, dynamic>.from(entry),
+          ),
+        );
+      } on FormatException {
+        // Skip invalid address entries.
+        continue;
+      }
+    }
+
+    return addresses;
+  }
+
+  // ----------------------------------------------------------
+  // CHECKOUT ITEM
+  // ----------------------------------------------------------
+
+  Future<DirectCheckoutResult> checkoutItem({
+    required int itemId,
+    required String authorization,
+    required String paymentMethod,
+    int? addressId,
+    String? bankCode,
+    String? meetingLocation,
+    DateTime? meetingTime,
+  }) async {
+    final body = <String, dynamic>{
+      'payment_method': paymentMethod,
+    };
+
+    // COD does not require a shipping address.
+    if (paymentMethod == 'cod') {
+      body['cod_meeting_location'] =
+          meetingLocation ?? '';
+
+      body['cod_meeting_time'] =
+          meetingTime?.toIso8601String() ?? '';
+    } else {
+      // QRIS and Virtual Account require an address.
+      if (addressId == null) {
+        throw const DirectCheckoutException(
+          'Silakan pilih alamat pengiriman terlebih dahulu.',
+        );
+      }
+
+      body['address_id'] = addressId;
+
+      if (paymentMethod == 'va') {
+        if (bankCode == null || bankCode.isEmpty) {
+          throw const DirectCheckoutException(
+            'Silakan pilih bank Virtual Account.',
+          );
+        }
+
+        body['bank_code'] = bankCode;
+      }
+    }
+
+    final uri = _resolve(
+      '/transactions/api/buy/$itemId/',
+    );
+
+    final response = await _client
+        .post(
+          uri,
+          headers: _headers(authorization),
+          body: jsonEncode(body),
+        )
+        .timeout(
+          const Duration(seconds: 30),
+        );
+
+    final data = _decode(response);
+
+    if (response.statusCode != 201) {
+      throw DirectCheckoutException(
+        _message(
+          data,
+          'Checkout gagal. Periksa data dan coba lagi.',
+        ),
+        statusCode: response.statusCode,
+      );
+    }
+
+    return DirectCheckoutResult.fromJson(data);
+  }
+
+  // ----------------------------------------------------------
+  // JSON DECODER
+  // ----------------------------------------------------------
+
+  Map<String, dynamic> _decode(
+    http.Response response,
+  ) {
+    try {
+      final decoded = jsonDecode(
+        utf8.decode(response.bodyBytes),
+      );
+
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+
+      // Support API responses returning a direct JSON list.
+      if (decoded is List) {
+        return {
+          'results': decoded,
+        };
+      }
+    } catch (_) {
+      // Use fallback error message for non-JSON responses.
+    }
+
+    return <String, dynamic>{};
+  }
+
+  // ----------------------------------------------------------
+  // ERROR MESSAGE
+  // ----------------------------------------------------------
+
+  String _message(
+    Map<String, dynamic> data,
+    String fallback,
+  ) {
+    final message =
+        data['message'] ??
+        data['detail'] ??
+        data['error'];
+
+    if (message is String && message.trim().isNotEmpty) {
+      return message;
+    }
+
+    if (message is List) {
+      return message.join('\n');
+    }
+
+    return fallback;
+  }
+
+  // ----------------------------------------------------------
+  // CLOSE HTTP CLIENT
+  // ----------------------------------------------------------
+
+  void close() {
+    if (_ownsClient) {
+      _client.close();
+    }
+  }
+}
