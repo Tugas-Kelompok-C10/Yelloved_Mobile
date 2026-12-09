@@ -104,7 +104,10 @@ void main() {
 
     expect(find.text('Activity'), findsOneWidget);
     expect(
-      find.text('2 need your action · 1 awaiting a response'),
+      find.text(
+        '2 need your action · 1 awaiting a response',
+        findRichText: true,
+      ),
       findsOneWidget,
     );
     expect(find.text('Incoming Requests'), findsOneWidget);

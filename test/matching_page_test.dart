@@ -55,6 +55,10 @@ Future<void> pumpPage(
   required AppSession session,
   required MatchingApi api,
 }) async {
+  // A tall phone-like screen so every card and button is on screen.
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     AppSessionScope(
       session: session,
@@ -128,9 +132,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Casio calculator'), findsOneWidget);
-    expect(find.text('From @farhan'), findsOneWidget);
-    expect(find.text('Offer: Rp45.000'), findsOneWidget);
-    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Activity'), findsOneWidget);
+    expect(find.text('Requested by farhan', findRichText: true), findsOneWidget);
+    expect(find.text('RQ-0007'), findsOneWidget);
+    expect(find.text('Rp45.000'), findsOneWidget);
+    expect(find.text('Status: Pending'), findsOneWidget);
+    expect(find.text('1 total · 1 pending'), findsOneWidget);
 
     await tester.tap(find.text('Sent Requests'));
     await tester.pumpAndSettle();
@@ -138,12 +145,15 @@ void main() {
       find.text('Requests you send to item owners will appear here.'),
       findsOneWidget,
     );
+    expect(find.text('Nothing here yet.'), findsOneWidget);
+    expect(find.text('0 total'), findsOneWidget);
 
     await tester.tap(find.text('Incoming Offers'));
     await tester.pumpAndSettle();
     expect(find.text('Purcell Calculus'), findsOneWidget);
-    expect(find.text('For: Calculus book'), findsOneWidget);
-    expect(find.text('Accepted'), findsOneWidget);
+    expect(find.text('For wanted post: Calculus book'), findsOneWidget);
+    expect(find.text('Offered by cindy', findRichText: true), findsOneWidget);
+    expect(find.text('Status: Accepted'), findsOneWidget);
 
     expect(tabs, containsAll(['incoming', 'sent', 'offers_received']));
   });
@@ -245,7 +255,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(posts, isEmpty);
-      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Status: Pending'), findsOneWidget);
     });
 
     testWidgets('Accept reloads the card and shows the phone, no WhatsApp', (
@@ -263,7 +273,7 @@ void main() {
 
       expect(posts, ['/item-matching/api/request/7/accept/']);
       expect(find.text('Request accepted.'), findsOneWidget);
-      expect(find.text('Accepted'), findsOneWidget);
+      expect(find.text('Status: Accepted'), findsOneWidget);
       expect(find.text('Requester\u2019s contact'), findsOneWidget);
       expect(find.text('081299990000'), findsOneWidget);
       expect(find.textContaining('WhatsApp'), findsNothing);
@@ -287,7 +297,7 @@ void main() {
         find.text('This request has already been processed.'),
         findsOneWidget,
       );
-      expect(find.text('Rejected'), findsOneWidget);
+      expect(find.text('Status: Rejected'), findsOneWidget);
       expect(find.text('This request was rejected.'), findsOneWidget);
     });
   });

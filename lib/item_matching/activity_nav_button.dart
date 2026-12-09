@@ -148,7 +148,7 @@ class _ActivityPopoverState extends State<_ActivityPopover> {
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: 360,
+                maxWidth: 380,
                 maxHeight: media.size.height * .75,
               ),
               child: Column(
@@ -239,100 +239,165 @@ class _ActivityPopoverState extends State<_ActivityPopover> {
   }
 
   Widget _summaryList(MatchingSummary summary) {
-    final lead = summary.actionNeeded > 0
-        ? '${summary.actionNeeded} need your action'
-        : 'Nothing needs your action';
-    final waiting = summary.waiting > 0
-        ? ' · ${summary.waiting} awaiting a response'
-        : '';
+    const bold = TextStyle(
+      fontWeight: FontWeight.w800,
+      color: AppColors.violet,
+    );
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Text(
-            '$lead$waiting',
-            style: const TextStyle(color: AppColors.gray),
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                if (summary.actionNeeded > 0) ...[
+                  TextSpan(text: '${summary.actionNeeded}', style: bold),
+                  const TextSpan(text: ' need your action'),
+                ] else
+                  const TextSpan(text: 'Nothing needs your action'),
+                if (summary.waiting > 0) ...[
+                  const TextSpan(text: ' · '),
+                  TextSpan(text: '${summary.waiting}', style: bold),
+                  const TextSpan(text: ' awaiting a response'),
+                ],
+              ],
+            ),
+            style: const TextStyle(fontSize: 13, color: AppColors.gray),
           ),
         ),
-        for (final stat in summary.tabs) _TabRow(stat: stat),
+        for (final stat in summary.tabs) ...[
+          _TabCard(stat: stat),
+          if (stat != summary.tabs.last) const SizedBox(height: 10),
+        ],
       ],
     );
   }
 }
 
-class _TabRow extends StatelessWidget {
-  const _TabRow({required this.stat});
+/// One tab as a rounded card, like the web popover's summary list:
+/// icon, label and subtitle, then the "N action needed"/"N pending" pill
+/// and the total. Tapping it opens that tab.
+class _TabCard extends StatelessWidget {
+  const _TabCard({required this.stat});
 
   final MatchingTabStat stat;
+
+  static IconData _icon(MatchingTab tab) => switch (tab) {
+    MatchingTab.incoming => Icons.move_to_inbox_outlined,
+    MatchingTab.sent => Icons.outbox_outlined,
+    MatchingTab.offersReceived => Icons.local_offer_outlined,
+    MatchingTab.offersSent => Icons.sell_outlined,
+  };
 
   @override
   Widget build(BuildContext context) {
     final actionable = stat.tab.isActionable;
-    return InkWell(
-      onTap: () => Navigator.pop(context, stat.tab),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    stat.tab.label,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.violet,
-                    ),
-                  ),
-                  Text(
-                    stat.tab.short,
-                    style: const TextStyle(fontSize: 12, color: AppColors.gray),
-                  ),
-                ],
+    final needsAction = actionable && stat.pending > 0;
+    return Material(
+      color: needsAction ? AppColors.lightYellow : AppColors.paper,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSizes.radius + 4),
+        side: BorderSide(
+          color: needsAction ? AppColors.violet : AppColors.border,
+          width: needsAction ? 1.2 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.pop(context, stat.tab),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: needsAction
+                    ? AppColors.violet
+                    : AppColors.lightBlue,
+                child: Icon(
+                  _icon(stat.tab),
+                  size: 20,
+                  color: needsAction ? AppColors.lightPaper : AppColors.violet,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (stat.pending > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: actionable
-                          ? AppColors.lightYellow
-                          : AppColors.lightBlue,
-                      borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Text(
-                      actionable
-                          ? '${stat.pending} action needed'
-                          : '${stat.pending} pending',
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      stat.tab.label,
                       style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
                         color: AppColors.violet,
                       ),
                     ),
-                  ),
-                Text(
-                  '${stat.total} total',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontStyle: FontStyle.italic,
-                    color: AppColors.gray,
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      stat.tab.short,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.gray,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        if (stat.pending > 0) ...[
+                          _CountPill(
+                            text: actionable
+                                ? '${stat.pending} action needed'
+                                : '${stat.pending} pending',
+                            strong: actionable,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(
+                          '${stat.total} total',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontStyle: FontStyle.italic,
+                            color: AppColors.violet,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.gray),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "3 action needed" (dark) or "1 pending" (light) pill.
+class _CountPill extends StatelessWidget {
+  const _CountPill({required this.text, required this.strong});
+
+  final String text;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: strong ? AppColors.violet : AppColors.lightBlue,
+        borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: strong ? AppColors.lightPaper : AppColors.violet,
         ),
       ),
     );
@@ -359,7 +424,11 @@ class _Empty extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 36, color: AppColors.violet),
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: AppColors.paper,
+            child: Icon(icon, size: 24, color: AppColors.violet),
+          ),
           const SizedBox(height: 8),
           Text(
             title,
