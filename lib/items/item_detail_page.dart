@@ -5,6 +5,7 @@ import 'package:yelloved_mobile/chat/chat_api.dart';
 import 'package:yelloved_mobile/chat/chat_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/item_matching/matching_api.dart';
+import 'package:yelloved_mobile/item_matching/matching_suggestions_page.dart';
 import 'package:yelloved_mobile/transactions/direct_checkout_api.dart';
 import 'package:yelloved_mobile/transactions/checkout_page.dart';
 import 'package:yelloved_mobile/transactions/payment_instructions_page.dart';
@@ -605,6 +606,25 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
+  // Item matching: wanted posts this item could fill (owner only).
+  Widget _findMatchesButton(CatalogueItemDetail detail) => OutlinedButton.icon(
+    onPressed: () => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => MatchSuggestionsPage.forItem(
+          itemId: detail.item.id,
+          title: detail.item.title,
+        ),
+      ),
+    ),
+    icon: const Icon(Icons.auto_awesome_outlined),
+    label: const Text('Find matches'),
+    style: OutlinedButton.styleFrom(
+      foregroundColor: AppColors.violet,
+      side: const BorderSide(color: AppColors.violet),
+      minimumSize: const Size(110, 48),
+    ),
+  );
+
   Widget? _actions(
     CatalogueItemDetail detail,
     AppSession session,
@@ -626,6 +646,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             label: const Text('Edit'),
             style: _primaryActionStyle,
           ),
+          _findMatchesButton(detail),
           OutlinedButton.icon(
             onPressed:
                 _deleting ? null : () => _confirmDelete(detail),
@@ -636,7 +657,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         ],
       );
     }
-    if (detail.status != 'available' || _owns(detail, session)) return null;
+    if (_owns(detail, session)) return _findMatchesButton(detail);
+    if (detail.status != 'available') return null;
     final forSale = detail.listingType == 'sale';
     return Column(
       mainAxisSize: MainAxisSize.min,

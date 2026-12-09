@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/item_matching/matching_suggestions_page.dart';
+import 'package:yelloved_mobile/item_matching/offer_my_item_sheet.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
@@ -39,6 +42,34 @@ class _WantedPostDetailPageState extends State<WantedPostDetailPage> {
   Future<void> _delete() async {
     final deleted = await widget.onDelete?.call(_post) ?? false;
     if (deleted && mounted) Navigator.pop(context, true);
+  }
+
+  // Item matching: items that fit this post (owner only).
+  void _findMatches() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            MatchSuggestionsPage.forWanted(wantedId: _post.id, title: _post.title),
+      ),
+    );
+  }
+
+  // Item matching: offer one of the user's own listed items (non-owner).
+  Future<void> _offerMyItem() async {
+    if (!AppSessionScope.of(context).isAuthenticated) {
+      await Navigator.of(context).pushNamed<void>('/account');
+      return;
+    }
+    final sent = await showOfferMyItemSheet(
+      context,
+      wantedId: _post.id,
+      wantedTitle: _post.title,
+    );
+    if (sent && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Offer sent.')));
+    }
   }
 
   @override
@@ -225,6 +256,12 @@ class _WantedPostDetailPageState extends State<WantedPostDetailPage> {
               child: Row(
                 children: widget.isOwner
                     ? [
+                        _DetailActionIcon(
+                          icon: Icons.auto_awesome_outlined,
+                          label: 'Find matching items',
+                          onPressed: _findMatches,
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: SizedBox(
                             height: 56,
@@ -260,6 +297,12 @@ class _WantedPostDetailPageState extends State<WantedPostDetailPage> {
                           ),
                           const SizedBox(width: 12),
                         ],
+                        _DetailActionIcon(
+                          icon: Icons.inventory_2_outlined,
+                          label: 'Offer one of my items',
+                          onPressed: _offerMyItem,
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: SizedBox(
                             height: 64,

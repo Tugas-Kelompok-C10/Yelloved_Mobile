@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:yelloved_mobile/account_profile/account_api.dart'
+    show AccountApi;
 import 'package:yelloved_mobile/core/api_config.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 
@@ -25,13 +27,27 @@ class MatchingApi {
   final http.Client _client;
   final bool _ownsClient;
   final Uri _baseUri;
-  final Duration timeout;
+
+  /// Server root, so pages opened from here can talk to the same server.
+  String get baseUrl => _baseUri.toString();
+  /// Null means no client-side timeout (used by the navbar badge, which
+  /// should never leave a timer behind).
+  final Duration? timeout;
 
   // ---- Dashboard ----
 
   Future<MatchingDashboard> fetchDashboard(MatchingTab tab) async {
     final data = await _request('GET', _path, query: {'tab': tab.key});
     return MatchingDashboard.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Counts for the navbar Activity popover, like the web's
+  /// `matching_summary` (item_matching/context_processors.py).
+  Future<MatchingSummary> fetchSummary() async {
+    final dashboards = await Future.wait(
+      MatchingTab.values.map(fetchDashboard),
+    );
+    return MatchingSummary.fromDashboards(dashboards);
   }
 
   // ---- Create ----
@@ -86,6 +102,18 @@ class MatchingApi {
       for (final row in (data as List).cast<Map<String, dynamic>>())
         (match: MatchSuggestion.fromJson(row), wanted: row['kind'] == 'wanted'),
     ];
+  }
+
+  /// The user's own available items, for "Offer one of my items".
+  /// Read from the Account profile's posted-items endpoint.
+  Future<List<OwnItem>> fetchMyAvailableItems() async {
+    final data = await _request('GET', AccountApi.postedItemsPath);
+    final results = data is Map ? data['results'] : data;
+    return (results as List? ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(OwnItem.fromJson)
+        .where((item) => item.isAvailable)
+        .toList();
   }
 
   // ---- Suggestions ----
@@ -168,8 +196,11 @@ class MatchingApi {
 
     late http.Response response;
     try {
-      final streamed = await _client.send(request).timeout(timeout);
-      response = await http.Response.fromStream(streamed).timeout(timeout);
+      final limit = timeout;
+      final sending = _client.send(request);
+      final streamed = await (limit == null ? sending : sending.timeout(limit));
+      final reading = http.Response.fromStream(streamed);
+      response = await (limit == null ? reading : reading.timeout(limit));
     } on TimeoutException {
       throw const MatchingApiException('Request timeout. Coba lagi.');
     } on http.ClientException {

@@ -19,6 +19,14 @@ enum MatchingTab {
 
   /// The user is the receiving party here, so accept/reject apply.
   bool get isActionable => this == incoming || this == offersReceived;
+
+  /// Subtitle in the navbar Activity popover (`short` in tabs.py).
+  String get short => switch (this) {
+    incoming => 'People asking for your items',
+    sent => 'Items you asked for',
+    offersReceived => 'Items offered for your wanted posts',
+    offersSent => 'Your items offered to wanted posts',
+  };
 }
 
 /// Shared by requests and offers: pending, accepted, rejected,
@@ -46,24 +54,70 @@ enum MatchingStatus {
     MatchingStatus.withdrawn => 'Withdrawn',
     MatchingStatus.unknown => 'Unknown',
   };
+
+  bool get isPending => this == MatchingStatus.pending;
 }
 
-/// Counterpart contact. The server only sends it once a match is accepted.
-class MatchingContact {
-  const MatchingContact({required this.phone, required this.waUrl});
+/// Buttons on a dashboard card. Same rules as the web dashboard:
+/// only pending rows have buttons.
+enum MatchingAction {
+  accept('Accept'),
+  reject('Reject'),
+  cancel('Cancel'),
+  withdraw('Withdraw');
 
-  factory MatchingContact.fromJson(Map<String, dynamic> json) {
-    return MatchingContact(
-      phone: json['phone']?.toString() ?? '',
-      waUrl: json['wa_url']?.toString() ?? '',
-    );
+  const MatchingAction(this.label);
+
+  final String label;
+
+  static List<MatchingAction> forRow(MatchingTab tab, MatchingStatus status) {
+    if (!status.isPending) return const [];
+    return switch (tab) {
+      MatchingTab.incoming ||
+      MatchingTab.offersReceived => const [accept, reject],
+      MatchingTab.sent => const [cancel],
+      MatchingTab.offersSent => const [withdraw],
+    };
   }
 
+  /// Accept and reject decide for the other person; cancel and withdraw
+  /// only undo the user's own request or offer.
+  bool get isPrimary => this == accept;
+}
+
+/// Footer text of a card, following `templates/item_matching/dashboard.html`.
+/// Accepted rows show the contact block instead, so this returns null.
+String? matchingStatusMessage(MatchingTab tab, MatchingStatus status) {
+  final isRequest = tab.isRequestTab;
+  return switch (status) {
+    MatchingStatus.pending => switch (tab) {
+      MatchingTab.incoming ||
+      MatchingTab.offersReceived => 'Waiting for your decision.',
+      MatchingTab.sent => 'Waiting for the item owner\u2019s decision.',
+      MatchingTab.offersSent =>
+        'Waiting for the wanted post owner\u2019s decision.',
+    },
+    MatchingStatus.accepted || MatchingStatus.unknown => null,
+    MatchingStatus.rejected =>
+      isRequest ? 'This request was rejected.' : 'This offer was rejected.',
+    MatchingStatus.cancelled =>
+      isRequest ? 'This request was cancelled.' : 'This offer was cancelled.',
+    MatchingStatus.withdrawn => 'This offer was withdrawn.',
+  };
+}
+
+/// Counterpart phone number. The server only sends it once a match is
+/// accepted, and only when that person has filled it in their profile.
+/// The server's `wa_url` field is ignored on purpose.
+class MatchingContact {
+  const MatchingContact({required this.phone});
+
   final String phone;
-  final String waUrl;
 
   static MatchingContact? maybe(Object? json) {
-    return json is Map<String, dynamic> ? MatchingContact.fromJson(json) : null;
+    if (json is! Map) return null;
+    final phone = json['phone']?.toString().trim() ?? '';
+    return phone.isEmpty ? null : MatchingContact(phone: phone);
   }
 }
 
@@ -220,6 +274,79 @@ class MatchSuggestion {
   final String wantedId;
   final String wantedTitle;
   final String? wantedBudget;
+}
+
+/// One of the user's own listings, offered to a wanted post.
+class OwnItem {
+  const OwnItem({
+    required this.id,
+    required this.title,
+    required this.priceDisplay,
+    required this.imageUrl,
+    required this.status,
+  });
+
+  factory OwnItem.fromJson(Map<String, dynamic> json) {
+    return OwnItem(
+      id: _int(json['id'])!,
+      title: json['title']?.toString() ?? '',
+      priceDisplay: json['price_display']?.toString() ?? '',
+      imageUrl: _blankToNull(json['image_url']),
+      status: json['status']?.toString() ?? '',
+    );
+  }
+
+  final int id;
+  final String title;
+  final String priceDisplay;
+  final String? imageUrl;
+  final String status;
+
+  /// Only available items can be offered (same rule as the web form).
+  bool get isAvailable => status == 'available';
+}
+
+/// Total and pending rows of one tab, for the navbar Activity popover.
+class MatchingTabStat {
+  const MatchingTabStat({
+    required this.tab,
+    required this.total,
+    required this.pending,
+  });
+
+  final MatchingTab tab;
+  final int total;
+  final int pending;
+}
+
+/// Same numbers as the web navbar: rows that need the user's action
+/// (pending incoming requests/offers) and rows waiting for the other side.
+class MatchingSummary {
+  const MatchingSummary(this.tabs);
+
+  factory MatchingSummary.fromDashboards(List<MatchingDashboard> dashboards) {
+    return MatchingSummary([
+      for (final dashboard in dashboards)
+        MatchingTabStat(
+          tab: dashboard.tab,
+          total: dashboard.requests.length + dashboard.offers.length,
+          pending: [
+            ...dashboard.requests.map((row) => row.status),
+            ...dashboard.offers.map((row) => row.status),
+          ].where((status) => status.isPending).length,
+        ),
+    ]);
+  }
+
+  final List<MatchingTabStat> tabs;
+
+  int get total => tabs.fold(0, (sum, tab) => sum + tab.total);
+  int get actionNeeded => tabs
+      .where((tab) => tab.tab.isActionable)
+      .fold(0, (sum, tab) => sum + tab.pending);
+  int get waiting => tabs
+      .where((tab) => !tab.tab.isActionable)
+      .fold(0, (sum, tab) => sum + tab.pending);
 }
 
 /// One dashboard tab. Exactly one of the lists is filled, by [tab].
