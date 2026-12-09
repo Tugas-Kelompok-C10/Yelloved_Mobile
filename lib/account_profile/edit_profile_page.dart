@@ -28,7 +28,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
-  late final TextEditingController _username;
+  late final TextEditingController _email;
   late final TextEditingController _phone;
   DateTime? _dateOfBirth;
   String _gender = '';
@@ -41,7 +41,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.initState();
     final profile = widget.api.session.profile ?? const {};
     _name = TextEditingController(text: profile['first_name']?.toString());
-    _username = TextEditingController(text: profile['username']?.toString());
+    _email = TextEditingController(text: profile['email']?.toString());
     _phone = TextEditingController(text: profile['phone_number']?.toString());
     _dateOfBirth = DateTime.tryParse(
       profile['date_of_birth']?.toString() ?? '',
@@ -54,7 +54,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   void dispose() {
     _name.dispose();
-    _username.dispose();
+    _email.dispose();
     _phone.dispose();
     super.dispose();
   }
@@ -112,7 +112,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     try {
       await widget.api.updateProfile(
         name: _name.text,
-        username: _username.text,
+        email: _email.text,
         phoneNumber: _phone.text,
         gender: _gender,
         dateOfBirth: _dateOfBirth,
@@ -196,49 +196,52 @@ class _EditProfilePageState extends State<EditProfilePage> {
             AccountTextField(
               controller: _name,
               label: 'Name',
-              icon: Icons.person_outline,
+              hintText: 'Your name',
               textCapitalization: TextCapitalization.words,
-              validator: (value) => requiredField(value, 'Nama wajib diisi'),
-            ),
-            AccountTextField(
-              controller: _username,
-              label: 'Username',
-              icon: Icons.alternate_email,
-              validator: (value) =>
-                  requiredField(value, 'Username wajib diisi'),
             ),
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: 'Date of birth',
-                  prefixIcon: const Icon(Icons.cake_outlined),
-                  border: const OutlineInputBorder(),
-                  suffixIcon: _dateOfBirth == null
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear date',
-                          onPressed: () => setState(() => _dateOfBirth = null),
-                          icon: const Icon(Icons.clear),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AccountFieldLabel('Date of birth'),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: _pickDate,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 56),
+                      alignment: Alignment.centerLeft,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _dateOfBirth == null
+                                ? 'dd/mm/yyyy'
+                                : '${_dateOfBirth!.day.toString().padLeft(2, '0')}/${_dateOfBirth!.month.toString().padLeft(2, '0')}/${_dateOfBirth!.year}',
+                          ),
                         ),
-                ),
-                child: InkWell(
-                  onTap: _pickDate,
-                  child: Text(
-                    _dateOfBirth == null
-                        ? 'Not set'
-                        : AccountApi.formatDate(_dateOfBirth!),
+                        if (_dateOfBirth != null)
+                          IconButton(
+                            tooltip: 'Clear date',
+                            onPressed: () =>
+                                setState(() => _dateOfBirth = null),
+                            icon: const Icon(Icons.clear),
+                          )
+                        else
+                          const Icon(Icons.calendar_today_outlined, size: 18),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
+            const AccountFieldLabel('Gender'),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+              key: ValueKey(_gender),
               initialValue: _gender,
-              decoration: const InputDecoration(
-                labelText: 'Gender',
-                prefixIcon: Icon(Icons.wc_outlined),
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(border: OutlineInputBorder()),
               items: [
                 for (final entry in _genders.entries)
                   DropdownMenuItem(value: entry.key, child: Text(entry.value)),
@@ -251,9 +254,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
             Text('Contact details', style: sectionStyle),
             const SizedBox(height: 16),
             AccountTextField(
+              controller: _email,
+              label: 'Email',
+              hintText: 'you@example.com',
+              keyboardType: TextInputType.emailAddress,
+              validator: (value) {
+                final email = value?.trim() ?? '';
+                if (email.isEmpty) return null;
+                return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)
+                    ? null
+                    : 'Format email tidak valid';
+              },
+            ),
+            AccountTextField(
               controller: _phone,
               label: 'Phone number',
-              icon: Icons.phone_outlined,
+              hintText: 'e.g. +62 812 3456 7890',
               keyboardType: TextInputType.phone,
             ),
             const SizedBox(height: 8),

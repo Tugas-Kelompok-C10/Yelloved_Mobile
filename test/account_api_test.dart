@@ -90,6 +90,7 @@ void main() {
     await api.updateProfile(
       name: ' Adib Islami ',
       username: ' adib ',
+      email: ' adib@example.com ',
       phoneNumber: '0812',
       dateOfBirth: DateTime(2004, 3, 7),
     );
@@ -100,6 +101,7 @@ void main() {
     expect(jsonDecode(request.body), {
       'first_name': 'Adib Islami',
       'username': 'adib',
+      'email': 'adib@example.com',
       'phone_number': '0812',
       'date_of_birth': '2004-03-07',
     });
@@ -174,7 +176,9 @@ void main() {
   });
 
   test('change password uses Django PasswordChangeForm field names', () async {
-    final api = apiFor(signedIn(), (_) => json({'message': 'ok'}));
+    final session = signedIn();
+    await ApiService.saveToken('abc123');
+    final api = apiFor(session, (_) => json({'message': 'ok'}));
     await api.changePassword(
       oldPassword: 'old',
       newPassword: 'newpass123',
@@ -185,6 +189,9 @@ void main() {
       'new_password1': 'newpass123',
       'new_password2': 'newpass123',
     });
+    expect(requests.single.url.path, AccountApi.changePasswordPath);
+    expect(session.isAuthenticated, isFalse);
+    expect(await ApiService.getToken(), isNull);
   });
 
   test('legacy {"errors": {...}} responses become readable messages', () async {

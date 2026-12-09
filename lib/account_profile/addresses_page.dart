@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:yelloved_mobile/account_profile/account_api.dart';
 import 'package:yelloved_mobile/account_profile/account_models.dart';
 import 'package:yelloved_mobile/account_profile/account_ui.dart';
@@ -223,13 +224,17 @@ class _AddressFormPageState extends State<AddressFormPage> {
         children: [
           AccountTextField(
             controller: _label,
-            label: 'Label (e.g. Home, Kos)',
+            label: 'Address label',
+            hintText: 'e.g. Home or campus',
+            isRequired: true,
             icon: Icons.label_outline,
             validator: requiredField,
           ),
           AccountTextField(
             controller: _recipient,
             label: 'Recipient name',
+            hintText: "Recipient's full name",
+            isRequired: true,
             icon: Icons.person_outline,
             textCapitalization: TextCapitalization.words,
             validator: requiredField,
@@ -237,6 +242,8 @@ class _AddressFormPageState extends State<AddressFormPage> {
           AccountTextField(
             controller: _phone,
             label: 'Phone number',
+            hintText: 'e.g. +62 812 3456 7890',
+            isRequired: true,
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             validator: requiredField,
@@ -244,6 +251,8 @@ class _AddressFormPageState extends State<AddressFormPage> {
           AccountTextField(
             controller: _street,
             label: 'Street address',
+            hintText: 'Street, building, and unit',
+            isRequired: true,
             icon: Icons.signpost_outlined,
             maxLines: 3,
             validator: requiredField,
@@ -251,20 +260,27 @@ class _AddressFormPageState extends State<AddressFormPage> {
           AccountTextField(
             controller: _city,
             label: 'City',
+            hintText: 'e.g. Depok',
+            isRequired: true,
             icon: Icons.location_city_outlined,
             validator: requiredField,
           ),
           AccountTextField(
             controller: _province,
             label: 'Province',
+            hintText: 'e.g. West Java',
+            isRequired: true,
             icon: Icons.map_outlined,
             validator: requiredField,
           ),
           AccountTextField(
             controller: _postal,
             label: 'Postal code',
+            hintText: 'Postal code',
+            isRequired: true,
             icon: Icons.markunread_mailbox_outlined,
             keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             validator: requiredField,
           ),
           SwitchListTile(
