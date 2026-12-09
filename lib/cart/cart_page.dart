@@ -5,6 +5,9 @@ import 'package:yelloved_mobile/items/catalogue_widgets.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_fonts.dart';
 
+import 'package:yelloved_mobile/transactions/buy_payment_dialog.dart';
+import 'package:yelloved_mobile/transactions/direct_checkout_api.dart';
+
 import 'cart_api.dart';
 import 'cart_checkout_dialog.dart';
 
@@ -124,25 +127,68 @@ class _CartPageState extends State<CartPage> {
     final authorization = _authorization;
     if (_busy || authorization == null) return;
     final ids = _selected.toList();
-    final meetup = await showDialog<({String location, DateTime time})>(
-      context: context,
-      builder: (_) => CartCheckoutDialog(total: total),
-    );
-    if (meetup == null || !_isCurrent(authorization) || _busy) return;
+    final addressApi = DirectCheckoutApi(baseUrl: _api.baseUrl);
+    BuyPaymentSelection? payment;
+    try {
+      var addresses = <CheckoutAddressOption>[];
+      try {
+        addresses = await addressApi.fetchAddresses(authorization: authorization);
+      } catch (_) {}
+      if (!mounted || !_isCurrent(authorization)) return;
+      payment = await showDialog<BuyPaymentSelection>(
+        context: context,
+        builder: (_) => BuyPaymentDialog(total: total, addresses: addresses),
+      );
+    } finally {
+      addressApi.close();
+    }
+    if (payment == null || !_isCurrent(authorization) || _busy) return;
+    final selection = payment;
+    ({String location, DateTime time})? meetup;
+    if (selection.paymentMethod == 'cod') {
+      meetup = await showDialog<({String location, DateTime time})>(
+        context: context,
+        builder: (_) => CartCheckoutDialog(total: total),
+      );
+      if (meetup == null || !_isCurrent(authorization) || _busy) return;
+    }
+    if (selection.paymentMethod != 'cod' && selection.addressId == null) return;
     setState(() => _busy = true);
     try {
-      final orderId = await _api.checkoutCod(
-        authorization: authorization,
-        cartItemIds: ids,
-        meetingLocation: meetup.location,
-        meetingTime: meetup.time,
-      );
+      if (selection.paymentMethod == 'cod') {
+        final orderId = await _api.checkoutCod(
+          authorization: authorization,
+          cartItemIds: ids,
+          meetingLocation: meetup!.location,
+          meetingTime: meetup.time,
+        );
+        if (!_isCurrent(authorization)) return;
+        setState(() {
+          _entries.removeWhere((entry) => ids.contains(entry.id));
+          _selected.removeAll(ids);
+        });
+        _notice('Order placed: $orderId');
+      } else if (selection.paymentMethod == 'qris') {
+        await _api.checkoutQris(
+          authorization: authorization,
+          cartItemIds: ids,
+          addressId: selection.addressId!,
+        );
+        if (_isCurrent(authorization)) _notice('QRIS checkout created.');
+      } else {
+        await _api.checkoutVa(
+          authorization: authorization,
+          cartItemIds: ids,
+          addressId: selection.addressId!,
+          bankCode: selection.bankCode ?? 'bca',
+        );
+        if (_isCurrent(authorization)) _notice('Virtual account checkout created.');
+      }
       if (!_isCurrent(authorization)) return;
       setState(() {
         _entries.removeWhere((entry) => ids.contains(entry.id));
         _selected.removeAll(ids);
       });
-      _notice('Order placed: $orderId');
     } catch (error) {
       if (!_isCurrent(authorization)) return;
       await _load(authorization);
@@ -545,10 +591,6 @@ class _CheckoutBar extends StatelessWidget {
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
                         ),
-                      ),
-                      const Text(
-                        'Cash on delivery',
-                        style: TextStyle(fontSize: 12),
                       ),
                     ],
                   ),
