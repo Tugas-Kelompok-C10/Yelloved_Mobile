@@ -64,6 +64,44 @@ Future<void> _openDetail(
 }
 
 void main() {
+  testWidgets('favorite on Exchange loads and saves through the API', (
+    tester,
+  ) async {
+    final session = AppSession()
+      ..signIn(token: 'favorite-test', usesTokenAuth: true);
+    final cartApi = CartApi(
+      baseUrl: 'http://localhost:8000',
+      client: MockClient((_) async => http.Response('{"results":[]}', 200)),
+    );
+    addTearDown(cartApi.close);
+    final saved = <bool>[];
+    await _openDetail(
+      tester,
+      session,
+      MockClient((request) async {
+        if (request.url.path == '/api/items/24/') return _detail();
+        expect(request.url.path, '/api/items/24/favorite/');
+        expect(request.headers['authorization'], 'Token favorite-test');
+        if (request.method == 'GET') {
+          return http.Response('{"is_favorited":true}', 200);
+        }
+        expect(request.method, 'PUT');
+        final value = (jsonDecode(request.body) as Map)['is_favorited'] as bool;
+        saved.add(value);
+        return http.Response(jsonEncode({'is_favorited': value}), 200);
+      }),
+      cartApi: cartApi,
+    );
+
+    await tester.tap(find.byTooltip('Remove from favorites'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add to favorites'));
+    await tester.pumpAndSettle();
+    expect(saved, [false, true]);
+    expect(find.byTooltip('Remove from favorites'), findsOneWidget);
+    expect(find.byTooltip('Add to cart'), findsOneWidget);
+  });
+
   testWidgets(
     'exchange detail shows seller sections without unsupported actions or contacts',
     (tester) async {
@@ -80,14 +118,25 @@ void main() {
 
       expect(find.text('Exchange'), findsNWidgets(2));
       expect(find.byIcon(Icons.image_not_supported_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.favorite_border), findsNothing);
-      expect(find.text('Buy'), findsNothing);
-      expect(find.text('Make an offer'), findsNothing);
+      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+      expect(find.text('Buy'), findsOneWidget);
+      expect(find.text('Make an offer'), findsOneWidget);
       expect(find.text('Chat'), findsNothing);
-      expect(
-        tester.widget<Scaffold>(find.byType(Scaffold)).bottomNavigationBar,
-        isNull,
-      );
+      final actions = {
+        find.byTooltip('Add to cart'):
+            'Only items for sale can be added to cart.',
+        find.text('Make an offer'): 'This listing does not accept offers.',
+        find.text('Buy'): 'Only items for sale can be purchased.',
+      };
+      for (final entry in actions.entries) {
+        await tester.tap(entry.key);
+        await tester.pumpAndSettle();
+        expect(find.text(entry.value), findsOneWidget);
+        tester
+            .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+            .removeCurrentSnackBar();
+        await tester.pumpAndSettle();
+      }
 
       await tester.scrollUntilVisible(
         find.text('Seller information and socials').hitTestable(),
@@ -103,8 +152,8 @@ void main() {
 
       session.signIn(token: 'catalogue-unit-test', usesTokenAuth: true);
       await tester.pumpAndSettle();
-      expect(find.text('Buy'), findsNothing);
-      expect(find.byTooltip('Add to cart'), findsNothing);
+      expect(find.text('Buy'), findsOneWidget);
+      expect(find.byTooltip('Add to cart'), findsOneWidget);
       expect(find.text('Add to cart'), findsNothing);
       expect(find.text('private@example.test'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -267,7 +316,11 @@ void main() {
       String? count() => (badge().label as Text).data;
 
       expect(count(), '1');
-      expect(tester.getRect(add).right, lessThan(width));
+      final offer = find.text('Make an offer');
+      final buy = find.text('Buy');
+      expect(tester.getRect(add).right, lessThan(tester.getRect(offer).left));
+      expect(tester.getRect(offer).right, lessThan(tester.getRect(buy).left));
+      expect(tester.getRect(buy).right, lessThan(width));
       expect(tester.getRect(openCart).right, lessThan(width));
       expect(tester.getSize(find.byType(ListView)).height, greaterThan(600));
       expect(
