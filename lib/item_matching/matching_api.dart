@@ -212,7 +212,9 @@ class MatchingApi {
       data = jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
       throw MatchingApiException(
-        'Server tidak mengirim JSON.',
+        response.statusCode == 404 && path.endsWith('/request/')
+            ? 'The server does not support offers for this listing yet. Your draft is still here.'
+            : 'The server returned an unexpected response. Please try again.',
         statusCode: response.statusCode,
       );
     }

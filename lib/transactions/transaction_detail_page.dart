@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/transaction.dart';
+import '../theme/app_colors.dart';
 import '../services/api_service.dart';
 
 class TransactionDetailPage extends StatefulWidget {
@@ -143,7 +144,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                   icon: const Icon(
                     Icons.copy,
                     size: 18,
-                    color: Colors.green,
+                    color: AppColors.violet,
                   ),
                   onPressed: () => copyToClipboard(value),
                 ),
@@ -404,8 +405,8 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Transaction Detail'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.violet,
+        foregroundColor: AppColors.text,
       ),
       body: FutureBuilder<Transaction>(
         future: transactionFuture,
