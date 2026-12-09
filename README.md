@@ -3,6 +3,8 @@
 Proyek Tengah Semester mata kuliah Pemrograman Berbasis Platform (PBP), kelas C,
 semester gasal 2026/2027. Tema: **Sustainable Living (Slow Fashion & Conscious Shopping)**.
 
+📺 **[Video promosi Yelloved](https://youtu.be/Y9hOHt3DMQo)**
+
 ## Anggota Kelompok
 
 | No. | Nama | NPM |
@@ -19,19 +21,19 @@ Yelloved merupakan platform jual beli dan pertukaran barang preloved yang dituju
 
 ### Value Proposition Questions
 - Siapa target pengguna aplikasi ini?
-  Mahasiswa aktif Universitas Indonesia dan kampus sekitar Depok, khususnya anak kos dan mahasiswa yang baru wisuda atau pindah kos dan ingin melepas barang-barangnya, serta mahasiswa lain yang mencari barang kebutuhan kuliah/kos dengan harga terjangkau.
+  Mahasiswa aktif Universitas Indonesia dan kampus sekitar Depok, khususnya anak kos dan mahasiswa yang baru wisuda atau pindah kos dan ingin melepas barang-barangnya, serta mahasiswa lain yang mencari barang kebutuhan kuliah/kos dengan harga terjangkau.
 
 - Masalah apa yang mereka hadapi saat ini?
-  Barang-barang kos, pakaian, dan alat kuliah yang masih layak pakai sering dibuang begitu saja saat wisuda atau pindah kos karena tidak ada wadah jual-beli yang terorganisir khusus lingkup UI. transaksi biasanya tersebar di story Instagram ataupun grup chat/Line/WhatsApp yang riwayatnya cepat tenggelam dan sulit dicari kembali.
+  Barang-barang kos, pakaian, dan alat kuliah yang masih layak pakai sering dibuang begitu saja saat wisuda atau pindah kos karena tidak ada wadah jual-beli yang terorganisir khusus lingkup UI. transaksi biasanya tersebar di story Instagram ataupun grup chat/Line/WhatsApp yang riwayatnya cepat tenggelam dan sulit dicari kembali.
 
 - ⁠Bagaimana aplikasi ini menyelesaikan masalah tersebut?
-  Yelloved menyediakan platform terpusat khusus mahasiswa UI dengan fitur Explore Items (pencarian & filter barang) dan Wanted Board (posting kebutuhan barang), sehingga barang preloved lebih mudah ditemukan dan dicocokkan dengan yang membutuhkan.
+  Yelloved menyediakan platform terpusat khusus mahasiswa UI dengan fitur Explore Items (pencarian & filter barang) dan Wanted Board (posting kebutuhan barang), sehingga barang preloved lebih mudah ditemukan dan dicocokkan dengan yang membutuhkan.
 
 - Apa manfaat utama yang dirasakan pengguna?
-  Penjual bisa melepas barang dengan cepat ke sesama mahasiswa UI tanpa mubazir, sedangkan pembeli hemat biaya dan tidak perlu beli barang baru — sekaligus mengurangi sampah tekstil dan barang kos yang terbuang.
+  Penjual bisa melepas barang dengan cepat ke sesama mahasiswa UI tanpa mubazir, sedangkan pembeli hemat biaya dan tidak perlu beli barang baru — sekaligus mengurangi sampah tekstil dan barang kos yang terbuang.
 
 - ⁠Kenapa pengguna akan memilih aplikasi ini dibanding alternatif lain?
-  Yelloved fokus khusus pada komunitas UI sehingga transaksi lebih relevan dan dekat secara lokasi (mudah COD sekitar kampus/kos), serta punya fitur Wanted Board yang jarang dimiliki marketplace umum.
+  Yelloved fokus khusus pada komunitas UI sehingga transaksi lebih relevan dan dekat secara lokasi (mudah COD sekitar kampus/kos), serta punya fitur Wanted Board yang jarang dimiliki marketplace umum.
 
 ### Perbandingan dengan Aplikasi Serupa
 
@@ -50,7 +52,7 @@ Yelloved merupakan platform jual beli dan pertukaran barang preloved yang dituju
 | Modul | Deskripsi | PIC |
 |-------|-----------|-----|
 | Account & Profile | Mengelola akun pengguna mulai dari registrasi, login, logout, hingga informasi profil. Pengguna dapat melengkapi profil dan melihat aktivitas mereka di platform, seperti barang yang pernah diposting, wanted post, serta transaksi yang telah diselesaikan. | Adib |
-| Payment & Transaction |  Mengelola proses checkout, pembayaran, dan transaksi barang. Pengguna dapat membuat transaksi, melihat detail dan riwayat transaksi, memperbarui status pembayaran, serta membatalkan transaksi yang masih berjalan. | Dzaky |
+| Payment & Transaction |  Mengelola proses checkout, pembayaran, dan transaksi barang. Pengguna dapat membuat transaksi, melihat detail dan riwayat transaksi, memperbarui status pembayaran, serta membatalkan transaksi yang masih berjalan. | Dzaky |
 | Items Management | Memungkinkan pengguna menawarkan barang yang sudah tidak digunakan tetapi masih layak pakai. Pengguna dapat membuat, mengubah, dan menghapus posting dengan memasukkan informasi barang, foto, kondisi, dan sebagainya. Pemilik juga dapat memperbarui status barang ketika sudah tidak tersedia. | Adyra |
 | Wanted Board | Menyediakan ruang bagi pengguna yang sedang mencari barang tertentu untuk membuat wanted post. Pengguna dapat menjelaskan barang yang dibutuhkan dan informasi tambahan lainnya. Pengguna lain yang memiliki barang yang sesuai dapat memberikan penawaran terhadap wanted post tersebut. | Cindy |
 | Chat | Percakapan pribadi antar pengguna untuk membahas barang, harga, dan lokasi pertemuan. Pengguna dapat mengirim, mengedit, dan menghapus pesan, melampirkan file/gambar, serta melihat preview percakapan dan indikator pesan belum dibaca. | Cindy |
@@ -195,70 +197,19 @@ publik tersebut secara langsung.
 
 ## Links
 
+- [Video promosi Yelloved](https://youtu.be/Y9hOHt3DMQo)
 - [Deployment web dan API di PWS](https://cindy-olivia-yelloved.pws.cs.ui.ac.id/)
 - [Repository backend Django](https://github.com/Tugas-Kelompok-C10/Yelloved)
 - [Figma](https://www.figma.com/design/vX59epB4suKi9Hn0AvAlCm/Desktop?m=auto&t=lBfJytlKiMLzHr9P-6)
+- [AI Disclosure kelompok C10](https://ristek.link/DIscolosureAI-C10)
 
-## AI Disclosure [CINDY]
+## AI Disclosure
 
-Bagian ini mencatat bantuan AI pada pengembangan modul Wanted Board dan Chat
-di aplikasi Flutter, termasuk desain dan dokumentasi yang dikerjakan Cindy.
-Hasil AI ditinjau oleh pengembang dan diverifikasi melalui tes serta pemeriksaan UI.
+Dokumentasi lengkap penggunaan AI oleh seluruh anggota kelompok C10 — tools yang
+dipakai, tujuan penggunaan, strategi prompt, serta keterbatasan AI dan koreksi
+manual yang dilakukan — tersedia di tautan berikut:
 
-### Tools dan tujuan penggunaan
+**https://ristek.link/DIscolosureAI-C10**
 
-| Tool | Tujuan penggunaan |
-|---|---|
-| OpenAI Codex | Membantu menelusuri kode Flutter dan kontrak REST API, mengubah widget dan validasi, menulis tes, serta memeriksa perubahan Git. |
-| Claude Design | Membantu membuat rancangan visual hi-fi dari referensi dan kebutuhan UI yang diberikan. |
-| Image generation di Codex | Membuat aset launcher icon persegi berdasarkan logo proyek; hasilnya diperiksa kembali pada ukuran ikon Android. |
-
-### Strategi prompt Flutter
-
-Pekerjaan dipecah menjadi perubahan kecil dengan batas modul yang eksplisit.
-
-1. **Tetapkan konteks:** periksa model Dart, klien API, pengelolaan state, widget, dan navigasi sebelum menyimpulkan penyebab masalah; cocokkan path dengan route backend.
-2. **Tetapkan batas:** hanya ubah modul yang diminta, gunakan tema dan widget bersama, pertahankan desain Wanted Board yang sudah disetujui, dan sesuaikan layout untuk layar ponsel serta tablet.
-3. **Minta alur konkret:** misalnya pencarian dengan debounce, filter bersama pagination, kartu Wanted membuka halaman detail, dan tombol “I have it!” membuka form penawaran.
-4. **Minta kasus negatif:** pengguna belum login, respons 401/403/404, koneksi putus dan cache offline, input tidak valid, kiriman ganda, serta form yang tertutup keyboard.
-5. **Verifikasi dan koreksi:** jalankan tes yang relevan dan `flutter analyze`, baca error aktual, bandingkan hasil dengan screenshot/emulator, lalu review diff dan commit sesuai konteks perubahan.
-
-### Keterbatasan AI pada Flutter dan koreksi manual
-
-| Masalah yang ditemukan | Koreksi dan pemeriksaan |
-|---|---|
-| Layout awal Wanted Board/detail pernah tidak sesuai referensi atau menampilkan halaman kosong. | Navigasi, susunan widget, ukuran kartu, dan perilaku scroll diperiksa pada emulator/screenshot lalu direvisi. |
-| Asumsi AI tentang endpoint atau status deployment dapat keliru. | Path autentikasi dan profil dibandingkan dengan route backend; kegagalan API dibedakan dari data kosong dan cache lokal. |
-| Aset launcher yang dihasilkan pertama kali tampak terdistorsi dan kurang kontras. | Aset direvisi menjadi kanvas persegi, logo dipusatkan, dan ikon Android digenerate ulang serta dilihat pada ukuran kecil. |
-| Perintah Flutter dapat mengubah file registrant platform secara otomatis tanpa perubahan logika. | Diff diperiksa dan hanya file yang terkait pekerjaan dimasukkan ke commit. |
-
-## AI Disclosure [ADYRA]
-
-Bagian ini mencatat bantuan AI pada pengembangan modul Items Managemen, Homepage & Checkout page di aplikasi Flutter, termasuk desain dan dokumentasi yang dikerjakan Adyra. Hasil AI terntunya ditinjau oleh developer dan diverifikasi melalui tes serta pemeriksaan design aplikasi.
-
-### Tools dan tujuan penggunaan
-
-| Tool | Tujuan penggunaan |
-|---|---|
-| OpenAI Codex | Membantu menelusuri kode Flutter dan kontrak REST API, mengubah widget dan validasi, menulis tes, serta memeriksa perubahan Git. |
-| Claude Design | Membantu membuat rancangan visual hi-fi dari referensi dan kebutuhan UI yang diberikan. |
-| Image generation di Codex | Membuat aset launcher icon persegi berdasarkan logo proyek; hasilnya diperiksa kembali pada ukuran ikon Android. |
-
-### Strategi prompt Flutter
-
-Pekerjaan dipecah menjadi perubahan kecil dengan batas modul yang eksplisit.
-
-1. **Tetapkan konteks:** periksa model Dart, klien API, pengelolaan state, widget, dan navigasi sebelum menyimpulkan penyebab masalah; cocokkan path dengan route backend.
-2. **Tetapkan batas:** hanya ubah modul yang diminta, gunakan tema dan widget bersama, pertahankan desain Wanted Board yang sudah disetujui, dan sesuaikan layout untuk layar ponsel serta tablet.
-3. **Minta alur konkret:** misalnya pencarian dengan debounce, filter bersama pagination, kartu Wanted membuka halaman detail, dan tombol “I have it!” membuka form penawaran.
-4. **Minta kasus negatif:** pengguna belum login, respons 401/403/404, koneksi putus dan cache offline, input tidak valid, kiriman ganda, serta form yang tertutup keyboard.
-5. **Verifikasi dan koreksi:** jalankan tes yang relevan dan `flutter analyze`, baca error aktual, bandingkan hasil dengan screenshot/emulator, lalu review diff dan commit sesuai konteks perubahan.
-
-### Keterbatasan AI pada Flutter dan koreksi manual
-
-| Masalah yang ditemukan | Koreksi dan pemeriksaan |
-|---|---|
-| Layout awal Wanted Board/detail pernah tidak sesuai referensi atau menampilkan halaman kosong. | Navigasi, susunan widget, ukuran kartu, dan perilaku scroll diperiksa pada emulator/screenshot lalu direvisi. |
-| Asumsi AI tentang endpoint atau status deployment dapat keliru. | Path autentikasi dan profil dibandingkan dengan route backend; kegagalan API dibedakan dari data kosong dan cache lokal. |
-| Aset launcher yang dihasilkan pertama kali tampak terdistorsi dan kurang kontras. | Aset direvisi menjadi kanvas persegi, logo dipusatkan, dan ikon Android digenerate ulang serta dilihat pada ukuran kecil. |
-| Perintah Flutter dapat mengubah file registrant platform secara otomatis tanpa perubahan logika. | Diff diperiksa dan hanya file yang terkait pekerjaan dimasukkan ke commit. |
+Seluruh hasil AI ditinjau oleh pengembang dan diverifikasi melalui tes serta
+pemeriksaan UI sebelum digunakan.
