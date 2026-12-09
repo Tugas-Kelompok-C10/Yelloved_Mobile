@@ -479,42 +479,50 @@ class _ProfileCard extends StatelessWidget {
             child: Container(
               width: _avatarSize,
               height: _avatarSize,
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.violet,
-                border: Border.all(color: AppColors.lightPaper, width: 5),
+                color: AppColors.lightPaper,
               ),
-              clipBehavior: Clip.antiAlias,
-              alignment: Alignment.center,
-              child: photo == null
-                  ? Text(
-                      initial,
-                      style: const TextStyle(
-                        color: AppColors.text,
-                        fontSize: 40,
-                        fontWeight: FontWeight.w800,
+              child: ClipOval(
+                child: photo == null
+                    ? _ProfileInitial(initial: initial)
+                    : Image.network(
+                        photo,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            _ProfileInitial(initial: initial),
                       ),
-                    )
-                  : Image.network(
-                      photo,
-                      width: _avatarSize,
-                      height: _avatarSize,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Text(
-                        initial,
-                        style: const TextStyle(
-                          color: AppColors.text,
-                          fontSize: 40,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _ProfileInitial extends StatelessWidget {
+  const _ProfileInitial({required this.initial});
+
+  final String initial;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppColors.violet,
+    child: Center(
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: AppColors.text,
+          fontSize: 40,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    ),
+  );
 }
 
 class _ItemSaverBadge extends StatelessWidget {

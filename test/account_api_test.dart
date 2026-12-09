@@ -224,7 +224,8 @@ void main() {
   });
 
   test('photo upload is multipart and keeps existing profile fields', () async {
-    final session = signedIn()..updateProfile({'name': 'Adib', 'photo': null});
+    final session = signedIn()
+      ..updateProfile({'id': 7, 'name': 'Adib', 'photo': null});
     late String contentType;
     final api = AccountApi(
       session: session,
@@ -233,7 +234,7 @@ void main() {
         contentType = request.headers['content-type']!;
         expect(request.url.path, '/account/api/mobile/profile/photo/');
         expect(request.headers['Authorization'], 'Token abc123');
-        return json({'photo': '$base/media/p.jpg'});
+        return json({'id': 99, 'photo': '$base/media/p.jpg'});
       }),
     );
 
@@ -243,7 +244,7 @@ void main() {
     );
 
     expect(contentType, startsWith('multipart/form-data'));
-    expect(profile, {'name': 'Adib', 'photo': '$base/media/p.jpg'});
+    expect(profile, {'id': 7, 'name': 'Adib', 'photo': '$base/media/p.jpg'});
   });
 
   test('profile tabs load posted items, favorites and reviews', () async {

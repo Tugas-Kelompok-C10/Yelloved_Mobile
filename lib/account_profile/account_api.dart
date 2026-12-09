@@ -173,8 +173,10 @@ class AccountApi {
       );
     final data = await _dispatch(request, authenticated: true);
     // The photo endpoint returns a partial profile; merge it into the session
-    // so fields such as `name` stay available.
-    return _storeProfile({...?session.profile, ...data});
+    // so fields such as `name` stay available. Its legacy `id` is the Profile
+    // row ID, while the mobile profile and ownership checks use the User ID.
+    final userId = session.profile?['id'];
+    return _storeProfile({...?session.profile, ...data, 'id': ?userId});
   }
 
   static String formatDate(DateTime date) =>

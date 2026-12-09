@@ -76,25 +76,8 @@ class MyHomePageState extends State<MyHomePage> {
               ),
               label: 'Wanted Board',
             ),
-            NavigationDestination(
-              icon: Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.blue,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.text, width: 1.5),
-                ),
-                child: const Text(
-                  'U',
-                  style: TextStyle(
-                    color: AppColors.violet,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
+            const NavigationDestination(
+              icon: Icon(CupertinoIcons.person, size: 24),
               label: 'Profile',
             ),
           ],
