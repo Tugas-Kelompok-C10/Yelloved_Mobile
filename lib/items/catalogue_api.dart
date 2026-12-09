@@ -41,6 +41,28 @@ class CatalogueApi {
     return CatalogueItemDetail.fromJson(_decodeResponse(response, uri), uri);
   }
 
+  Future<bool> itemFavorite(
+    int id, {
+    required String authorization,
+    bool? favorite,
+  }) async {
+    final uri = _resolve('/api/items/$id/favorite/');
+    final request = http.Request(favorite == null ? 'GET' : 'PUT', uri)
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = authorization;
+    if (favorite != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode({'is_favorited': favorite});
+    }
+    final response = await _client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 12));
+    final data = _decodeResponse(response, uri);
+    if (data case {'is_favorited': bool value}) return value;
+    throw const FormatException('Invalid favorite response.');
+  }
+
   Future<({bool created, int count, String message})> addItemToCart(
     int itemId, {
     required String authorization,

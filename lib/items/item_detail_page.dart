@@ -38,6 +38,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   late final _cartApi = widget.cartApi ?? CartApi();
   String? _cartAuthorization;
   int _cartRequest = 0;
+  Future<bool?>? _favorite;
+  bool _savingFavorite = false;
   int _cartCount = 0;
   bool _addingToCart = false;
   bool _deleting = false;
@@ -56,6 +58,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     if (authorization == _cartAuthorization) return;
     _cartAuthorization = authorization;
     _cartCount = 0;
+    _favorite = authorization == null
+        ? null
+        : _loadFavorite(authorization)
+              .then<bool?>((value) => value, onError: (Object _) => null);
     if (authorization != null) _refreshCartCount(authorization);
   }
 
@@ -63,6 +69,34 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   void dispose() {
     if (widget.cartApi == null) _cartApi.close();
     super.dispose();
+  }
+
+  Future<bool> _loadFavorite(String authorization) =>
+      widget.api.itemFavorite(widget.itemId, authorization: authorization);
+
+  Future<void> _changeFavorite(bool? current) async {
+    if (_savingFavorite) return;
+    final session = AppSessionScope.of(context);
+    setState(() => _savingFavorite = true);
+    try {
+      if (!session.isAuthenticated) {
+        await Navigator.of(context).pushNamed<void>('/account');
+        return;
+      }
+      final authorization = session.authorizationHeader!;
+      final saved = await widget.api.itemFavorite(
+        widget.itemId,
+        authorization: authorization,
+        favorite: current != true,
+      );
+      if (mounted && session.authorizationHeader == authorization) {
+        setState(() => _favorite = Future.value(saved));
+      }
+    } catch (_) {
+      if (mounted) _showFeedback('Could not update favorites. Try again.');
+    } finally {
+      if (mounted) setState(() => _savingFavorite = false);
+    }
   }
 
   Future<void> _refreshCartCount(String authorization) async {
@@ -376,6 +410,25 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     if (detail != null) {
       return _ItemDetails(
         detail: detail,
+        favoriteButton: FutureBuilder<bool?>(
+          future: _favorite,
+          builder: (context, snapshot) {
+            final selected = snapshot.data == true;
+            return IconButton.filled(
+              tooltip: selected ? 'Remove from favorites' : 'Add to favorites',
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.lightPaper,
+                foregroundColor: AppColors.violet,
+              ),
+              onPressed:
+                  _savingFavorite ||
+                      snapshot.connectionState == ConnectionState.waiting
+                  ? null
+                  : () => _changeFavorite(snapshot.data),
+              icon: Icon(selected ? Icons.favorite : Icons.favorite_border),
+            );
+          },
+        ),
         onChat:
             detail.status == 'available' &&
                 detail.acceptsOffers &&
@@ -437,55 +490,68 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       );
     }
     if (detail.status != 'available' || _owns(detail, session)) return null;
-    final canAdd = detail.listingType == 'sale';
-    if (!canAdd && !detail.acceptsOffers) return null;
+    final forSale = detail.listingType == 'sale';
     return Row(
       spacing: 10,
       children: [
-        if (canAdd)
-          IconButton.outlined(
-            tooltip: authorization == null
-                ? 'Log in to add to cart'
-                : 'Add to cart',
-            onPressed: _addingToCart ? null : () => _addToCart(detail),
-            icon: _addingToCart
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.text,
-                    ),
-                  )
-                : const Icon(Icons.shopping_cart_outlined),
-            style: IconButton.styleFrom(
+        IconButton.outlined(
+          tooltip: forSale && authorization == null
+              ? 'Log in to add to cart'
+              : 'Add to cart',
+          onPressed: _addingToCart
+              ? null
+              : () => forSale
+                    ? _addToCart(detail)
+                    : _showFeedback(
+                        'Only items for sale can be added to cart.',
+                      ),
+          icon: _addingToCart
+              ? const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.text,
+                  ),
+                )
+              : const Icon(Icons.shopping_cart_outlined),
+          style: IconButton.styleFrom(
+            foregroundColor: AppColors.text,
+            side: const BorderSide(color: AppColors.text),
+            fixedSize: const Size.square(48),
+            shape: const CircleBorder(),
+          ),
+        ),
+        Expanded(
+          child: OutlinedButton(
+            onPressed: () => detail.acceptsOffers
+                ? _offer(detail)
+                : _showFeedback('This listing does not accept offers.'),
+            style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.text,
               side: const BorderSide(color: AppColors.text),
-              fixedSize: const Size.square(48),
-              shape: const CircleBorder(),
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
+            child: const Text('Make an offer', textAlign: TextAlign.center),
           ),
-        if (detail.acceptsOffers)
-          Expanded(
-            child: OutlinedButton(
-              onPressed: () => _offer(detail),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.text,
-                side: const BorderSide(color: AppColors.text),
-                minimumSize: const Size(0, 48),
-              ),
-              child: const Text('Make an offer', textAlign: TextAlign.center),
+        ),
+        Expanded(
+          child: FilledButton(
+            onPressed: () {
+              if (!forSale) {
+                _showFeedback('Only items for sale can be purchased.');
+              } else if (detail.sellerId == null) {
+                _showFeedback('Checkout is unavailable for this listing.');
+              } else {
+                _buy(detail);
+              }
+            },
+            style: _primaryActionStyle.copyWith(
+              minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
             ),
+            child: const Text('Buy'),
           ),
-        if (canAdd && detail.sellerId != null)
-          Expanded(
-            child: FilledButton(
-              onPressed: () => _buy(detail),
-              style: _primaryActionStyle.copyWith(
-                minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
-              ),
-              child: const Text('Buy'),
-            ),
-          ),
+        ),
       ],
     );
   }
@@ -523,7 +589,13 @@ class _DetailActionBar extends StatelessWidget {
 }
 
 class _ItemDetails extends StatelessWidget {
-  const _ItemDetails({required this.detail, this.onChat});
+  const _ItemDetails({
+    required this.detail,
+    required this.favoriteButton,
+    this.onChat,
+  });
+
+  final Widget favoriteButton;
 
   final VoidCallback? onChat;
 
@@ -579,12 +651,18 @@ class _ItemDetails extends StatelessWidget {
       children: [
         AspectRatio(
           aspectRatio: 1,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppSizes.radius + 4),
-            child: ColoredBox(
-              color: AppColors.text,
-              child: CataloguePhoto(photoUrl: item.photoUrl),
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppSizes.radius + 4),
+                child: ColoredBox(
+                  color: AppColors.text,
+                  child: CataloguePhoto(photoUrl: item.photoUrl),
+                ),
+              ),
+              Positioned(top: 12, right: 12, child: favoriteButton),
+            ],
           ),
         ),
         const SizedBox(height: 20),
