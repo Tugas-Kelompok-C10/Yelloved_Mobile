@@ -49,8 +49,8 @@ class MatchingApi {
       '${_path}item/$itemId/request/',
       body: {
         'message': message,
-        if (offerPrice != null) 'offer_price': offerPrice,
-        if (offeredItemId != null) 'offered_item': offeredItemId,
+        'offer_price': ?offerPrice,
+        'offered_item': ?offeredItemId,
       },
     );
     return ItemRequest.fromJson(data as Map<String, dynamic>);

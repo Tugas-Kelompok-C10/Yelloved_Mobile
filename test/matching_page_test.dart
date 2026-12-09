@@ -173,4 +173,122 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Casio calculator'), findsOneWidget);
   });
+
+  group('Actions', () {
+    late List<String> posts;
+    late Map<String, dynamic> row;
+    late int actionStatus;
+
+    MatchingApi buildApi(AppSession session) {
+      return MatchingApi(
+        session: session,
+        baseUrl: 'https://example.com',
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            posts.add(request.url.path);
+            if (actionStatus != 200) {
+              row = {...row, 'status': 'rejected'};
+              return jsonResponse({
+                'detail': 'This request has already been processed.',
+              }, actionStatus);
+            }
+            row = {
+              ...row,
+              'status': 'accepted',
+              'contact': {'phone': '081299990000', 'wa_url': 'https://wa.me/x'},
+            };
+            return jsonResponse(row);
+          }
+          final tab = request.url.queryParameters['tab'];
+          return jsonResponse({
+            'tab': tab,
+            'results': tab == 'incoming' ? [row] : [],
+          });
+        }),
+      );
+    }
+
+    setUp(() {
+      posts = [];
+      row = requestJson();
+      actionStatus = 200;
+    });
+
+    Finder dialogButton(String label) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(label),
+    );
+
+    testWidgets('Pending incoming request shows Accept and Reject', (
+      tester,
+    ) async {
+      final session = AppSession()..signIn(token: 'abc', usesTokenAuth: true);
+      addTearDown(session.dispose);
+      await pumpPage(tester, session: session, api: buildApi(session));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Reject'), findsOneWidget);
+      expect(find.text('Waiting for your decision.'), findsOneWidget);
+    });
+
+    testWidgets('Back in the dialog sends nothing', (tester) async {
+      final session = AppSession()..signIn(token: 'abc', usesTokenAuth: true);
+      addTearDown(session.dispose);
+      await pumpPage(tester, session: session, api: buildApi(session));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+      await tester.pumpAndSettle();
+      expect(find.text('Accept this request?'), findsOneWidget);
+      await tester.tap(dialogButton('Back'));
+      await tester.pumpAndSettle();
+
+      expect(posts, isEmpty);
+      expect(find.text('Pending'), findsOneWidget);
+    });
+
+    testWidgets('Accept reloads the card and shows the phone, no WhatsApp', (
+      tester,
+    ) async {
+      final session = AppSession()..signIn(token: 'abc', usesTokenAuth: true);
+      addTearDown(session.dispose);
+      await pumpPage(tester, session: session, api: buildApi(session));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogButton('Accept'));
+      await tester.pumpAndSettle();
+
+      expect(posts, ['/item-matching/api/request/7/accept/']);
+      expect(find.text('Request accepted.'), findsOneWidget);
+      expect(find.text('Accepted'), findsOneWidget);
+      expect(find.text('Requester\u2019s contact'), findsOneWidget);
+      expect(find.text('081299990000'), findsOneWidget);
+      expect(find.textContaining('WhatsApp'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Accept'), findsNothing);
+    });
+
+    testWidgets('409 shows the server message and reloads', (tester) async {
+      actionStatus = 409;
+      final session = AppSession()..signIn(token: 'abc', usesTokenAuth: true);
+      addTearDown(session.dispose);
+      await pumpPage(tester, session: session, api: buildApi(session));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Reject'));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogButton('Reject'));
+      await tester.pumpAndSettle();
+
+      expect(posts, ['/item-matching/api/request/7/reject/']);
+      expect(
+        find.text('This request has already been processed.'),
+        findsOneWidget,
+      );
+      expect(find.text('Rejected'), findsOneWidget);
+      expect(find.text('This request was rejected.'), findsOneWidget);
+    });
+  });
 }

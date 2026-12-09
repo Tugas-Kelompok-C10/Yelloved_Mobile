@@ -22,6 +22,9 @@ class MatchingPage extends StatefulWidget {
 class _MatchingPageState extends State<MatchingPage> {
   MatchingApi? _api;
 
+  /// reloads when this changes.
+  final _revision = ValueNotifier<int>(0);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -31,6 +34,7 @@ class _MatchingPageState extends State<MatchingPage> {
   @override
   void dispose() {
     if (widget.api == null) _api?.close();
+    _revision.dispose();
     super.dispose();
   }
 
@@ -56,6 +60,7 @@ class _MatchingPageState extends State<MatchingPage> {
                         key: ValueKey('${tab.key}-${session.authorizationHeader.hashCode}'),
                         tab: tab,
                         api: _api!,
+                        revision: _revision,
                       ),
                   ],
                 ),
@@ -154,10 +159,16 @@ class _LoginPrompt extends StatelessWidget {
 /// One tab. Loads once, keeps its data when switching tabs,
 /// and reloads on pull-to-refresh.
 class _TabContent extends StatefulWidget {
-  const _TabContent({super.key, required this.tab, required this.api});
+  const _TabContent({
+    super.key,
+    required this.tab,
+    required this.api,
+    required this.revision,
+  });
 
   final MatchingTab tab;
   final MatchingApi api;
+  final ValueNotifier<int> revision;
 
   @override
   State<_TabContent> createState() => _TabContentState();
@@ -167,6 +178,9 @@ class _TabContentState extends State<_TabContent>
     with AutomaticKeepAliveClientMixin {
   late Future<MatchingDashboard> _future;
 
+  /// Ids of rows with an action in progress, so buttons can't be tapped twice.
+  final _busy = <int>{};
+
   @override
   bool get wantKeepAlive => true;
 
@@ -174,9 +188,17 @@ class _TabContentState extends State<_TabContent>
   void initState() {
     super.initState();
     _future = widget.api.fetchDashboard(widget.tab);
+    widget.revision.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    widget.revision.removeListener(_refresh);
+    super.dispose();
   }
 
   Future<void> _refresh() async {
+    if (!mounted) return;
     final future = widget.api.fetchDashboard(widget.tab);
     setState(() => _future = future);
     try {
@@ -184,6 +206,74 @@ class _TabContentState extends State<_TabContent>
     } catch (_) {
       // The error is shown by the FutureBuilder.
     }
+  }
+
+  Future<void> _run(MatchingAction action, int id) async {
+    final tab = widget.tab;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.lightYellow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radius),
+        ),
+        title: Text(_confirmTitle(tab, action)),
+        content: Text(_confirmBody(tab, action)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(action.label),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy.add(id));
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _call(action, id);
+      messenger.showSnackBar(SnackBar(content: Text(_doneMessage(tab, action))));
+      widget.revision.value++;
+    } on MatchingApiException catch (error) {
+      if (!mounted) return;
+      if (error.isUnauthorized) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Your session has expired. Please log in again.')),
+        );
+        AppSessionScope.of(context).signOut();
+        return;
+      }
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      // 409: someone else changed this row first; show the latest state.
+      if (error.isConflict) widget.revision.value++;
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+    } finally {
+      if (mounted) setState(() => _busy.remove(id));
+    }
+  }
+
+  Future<Object> _call(MatchingAction action, int id) {
+    final api = widget.api;
+    if (widget.tab.isRequestTab) {
+      return switch (action) {
+        MatchingAction.accept => api.acceptRequest(id),
+        MatchingAction.reject => api.rejectRequest(id),
+        MatchingAction.cancel => api.cancelRequest(id),
+        MatchingAction.withdraw => throw StateError('Requests cannot be withdrawn'),
+      };
+    }
+    return switch (action) {
+      MatchingAction.accept => api.acceptOffer(id),
+      MatchingAction.reject => api.rejectOffer(id),
+      MatchingAction.withdraw => api.withdrawOffer(id),
+      MatchingAction.cancel => throw StateError('Use withdraw for offers'),
+    };
   }
 
   @override
@@ -202,10 +292,21 @@ class _TabContentState extends State<_TabContent>
         final cards = <Widget>[
           if (widget.tab.isRequestTab)
             for (final request in dashboard.requests)
-              _RequestCard(request: request, tab: widget.tab)
+              _RequestCard(
+                request: request,
+                tab: widget.tab,
+                busy: _busy.contains(request.id),
+                onAction: (action) => _run(action, request.id),
+              )
           else
             for (final offer in dashboard.offers)
-              _OfferCard(offer: offer, tab: widget.tab, api: widget.api),
+              _OfferCard(
+                offer: offer,
+                tab: widget.tab,
+                api: widget.api,
+                busy: _busy.contains(offer.id),
+                onAction: (action) => _run(action, offer.id),
+              ),
         ];
         return RefreshIndicator(
           onRefresh: _refresh,
@@ -250,11 +351,58 @@ const _tabInfo = <MatchingTab, ({String description, String empty})>{
   ),
 };
 
+String _confirmTitle(MatchingTab tab, MatchingAction action) {
+  final noun = tab.isRequestTab ? 'request' : 'offer';
+  return '${action.label} this $noun?';
+}
+
+String _confirmBody(MatchingTab tab, MatchingAction action) {
+  return switch ((tab, action)) {
+    (MatchingTab.incoming, MatchingAction.accept) =>
+      'Your item will be marked as unavailable and other pending requests '
+          'for it will be rejected. The requester\u2019s contact will be shown.',
+    (MatchingTab.offersReceived, MatchingAction.accept) =>
+      'Your wanted post will be marked as matched and other pending offers '
+          'will be rejected. The offerer\u2019s contact will be shown.',
+    (_, MatchingAction.reject) => 'The other person will see it as rejected.',
+    (_, MatchingAction.cancel) => 'The item owner will no longer see it as pending.',
+    (_, MatchingAction.withdraw) =>
+      'The wanted post owner will no longer see it as pending.',
+    _ => 'This cannot be undone.',
+  };
+}
+
+String _doneMessage(MatchingTab tab, MatchingAction action) {
+  final noun = tab.isRequestTab ? 'Request' : 'Offer';
+  final verb = switch (action) {
+    MatchingAction.accept => 'accepted',
+    MatchingAction.reject => 'rejected',
+    MatchingAction.cancel => 'cancelled',
+    MatchingAction.withdraw => 'withdrawn',
+  };
+  return '$noun $verb.';
+}
+
+/// Whose phone number an accepted card shows.
+String _contactLabel(MatchingTab tab) => switch (tab) {
+  MatchingTab.incoming => 'Requester\u2019s contact',
+  MatchingTab.sent => 'Owner\u2019s contact',
+  MatchingTab.offersReceived => 'Offerer\u2019s contact',
+  MatchingTab.offersSent => 'Wanted post owner\u2019s contact',
+};
+
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request, required this.tab});
+  const _RequestCard({
+    required this.request,
+    required this.tab,
+    required this.busy,
+    required this.onAction,
+  });
 
   final ItemRequest request;
   final MatchingTab tab;
+  final bool busy;
+  final ValueChanged<MatchingAction> onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -273,16 +421,31 @@ class _RequestCard extends StatelessWidget {
         if (request.message.isNotEmpty) '"${request.message}"',
       ],
       date: request.createdAt,
+      footer: _CardFooter(
+        tab: tab,
+        status: request.status,
+        contact: request.contact,
+        busy: busy,
+        onAction: onAction,
+      ),
     );
   }
 }
 
 class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer, required this.tab, required this.api});
+  const _OfferCard({
+    required this.offer,
+    required this.tab,
+    required this.api,
+    required this.busy,
+    required this.onAction,
+  });
 
   final ItemOffer offer;
   final MatchingTab tab;
   final MatchingApi api;
+  final bool busy;
+  final ValueChanged<MatchingAction> onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -317,6 +480,13 @@ class _OfferCard extends StatelessWidget {
         if (offer.message.isNotEmpty) '"${offer.message}"',
       ],
       date: offer.createdAt,
+      footer: _CardFooter(
+        tab: tab,
+        status: offer.status,
+        contact: offer.contact,
+        busy: busy,
+        onAction: onAction,
+      ),
     );
   }
 }
@@ -328,6 +498,7 @@ class _CardShell extends StatelessWidget {
     required this.status,
     required this.lines,
     required this.date,
+    required this.footer,
   });
 
   final Widget leading;
@@ -335,6 +506,7 @@ class _CardShell extends StatelessWidget {
   final MatchingStatus status;
   final List<String> lines;
   final DateTime? date;
+  final Widget footer;
 
   @override
   Widget build(BuildContext context) {
@@ -387,6 +559,124 @@ class _CardShell extends StatelessWidget {
                         fontSize: 12,
                         color: AppColors.gray,
                       ),
+                    ),
+                  ),
+                footer,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Status message or contact, plus the action buttons of a pending row.
+class _CardFooter extends StatelessWidget {
+  const _CardFooter({
+    required this.tab,
+    required this.status,
+    required this.contact,
+    required this.busy,
+    required this.onAction,
+  });
+
+  final MatchingTab tab;
+  final MatchingStatus status;
+  final MatchingContact? contact;
+  final bool busy;
+  final ValueChanged<MatchingAction> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = MatchingAction.forRow(tab, status);
+    final message = matchingStatusMessage(tab, status);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 10),
+        if (status == MatchingStatus.accepted)
+          _ContactBox(label: _contactLabel(tab), contact: contact)
+        else if (message != null)
+          Text(
+            message,
+            style: const TextStyle(fontSize: 12, color: AppColors.gray),
+          ),
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          if (busy)
+            const SizedBox(
+              height: 36,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final action in actions)
+                  action.isPrimary
+                      ? FilledButton(
+                          onPressed: () => onAction(action),
+                          child: Text(action.label),
+                        )
+                      : OutlinedButton(
+                          onPressed: () => onAction(action),
+                          child: Text(action.label),
+                        ),
+              ],
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ContactBox extends StatelessWidget {
+  const _ContactBox({required this.label, required this.contact});
+
+  final String label;
+  final MatchingContact? contact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.lightBlue,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.phone_outlined, size: 18, color: AppColors.violet),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 12, color: AppColors.gray),
+                ),
+                if (contact == null)
+                  const Text(
+                    'Contact not set yet.',
+                    style: TextStyle(fontSize: 13),
+                  )
+                else
+                  SelectableText(
+                    contact!.phone,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.violet,
                     ),
                   ),
               ],

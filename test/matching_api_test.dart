@@ -111,7 +111,7 @@ void main() {
     expect(request.offerPrice, '45000.00');
     expect(request.offeredItemId, isNull);
     expect(request.status, MatchingStatus.accepted);
-    expect(request.contact?.waUrl, 'https://wa.me/62812');
+    expect(request.contact?.phone, '0812');
   });
 
   test('Offer tab parses photo offers and resolves media URL', () async {
@@ -244,6 +244,46 @@ void main() {
               'You already have a pending request.',
         ),
       ),
+    );
+  });
+
+  test('Contact without a phone number is treated as not set', () {
+    expect(ItemRequest.fromJson(requestJson(contact: {'phone': ' '})).contact, isNull);
+    expect(ItemRequest.fromJson(requestJson()).contact, isNull);
+  });
+
+  test('Buttons per tab follow the web dashboard', () {
+    const pending = MatchingStatus.pending;
+    expect(MatchingAction.forRow(MatchingTab.incoming, pending), [
+      MatchingAction.accept,
+      MatchingAction.reject,
+    ]);
+    expect(MatchingAction.forRow(MatchingTab.offersReceived, pending), [
+      MatchingAction.accept,
+      MatchingAction.reject,
+    ]);
+    expect(MatchingAction.forRow(MatchingTab.sent, pending), [
+      MatchingAction.cancel,
+    ]);
+    expect(MatchingAction.forRow(MatchingTab.offersSent, pending), [
+      MatchingAction.withdraw,
+    ]);
+    for (final tab in MatchingTab.values) {
+      for (final status in MatchingStatus.values.where((s) => !s.isPending)) {
+        expect(MatchingAction.forRow(tab, status), isEmpty);
+      }
+    }
+    expect(
+      matchingStatusMessage(MatchingTab.sent, MatchingStatus.pending),
+      'Waiting for the item owner\u2019s decision.',
+    );
+    expect(
+      matchingStatusMessage(MatchingTab.offersSent, MatchingStatus.rejected),
+      'This offer was rejected.',
+    );
+    expect(
+      matchingStatusMessage(MatchingTab.incoming, MatchingStatus.accepted),
+      isNull,
     );
   });
 }

@@ -46,24 +46,70 @@ enum MatchingStatus {
     MatchingStatus.withdrawn => 'Withdrawn',
     MatchingStatus.unknown => 'Unknown',
   };
+
+  bool get isPending => this == MatchingStatus.pending;
 }
 
-/// Counterpart contact. The server only sends it once a match is accepted.
-class MatchingContact {
-  const MatchingContact({required this.phone, required this.waUrl});
+/// Buttons on a dashboard card. Same rules as the web dashboard:
+/// only pending rows have buttons.
+enum MatchingAction {
+  accept('Accept'),
+  reject('Reject'),
+  cancel('Cancel'),
+  withdraw('Withdraw');
 
-  factory MatchingContact.fromJson(Map<String, dynamic> json) {
-    return MatchingContact(
-      phone: json['phone']?.toString() ?? '',
-      waUrl: json['wa_url']?.toString() ?? '',
-    );
+  const MatchingAction(this.label);
+
+  final String label;
+
+  static List<MatchingAction> forRow(MatchingTab tab, MatchingStatus status) {
+    if (!status.isPending) return const [];
+    return switch (tab) {
+      MatchingTab.incoming ||
+      MatchingTab.offersReceived => const [accept, reject],
+      MatchingTab.sent => const [cancel],
+      MatchingTab.offersSent => const [withdraw],
+    };
   }
 
+  /// Accept and reject decide for the other person; cancel and withdraw
+  /// only undo the user's own request or offer.
+  bool get isPrimary => this == accept;
+}
+
+/// Footer text of a card, following `templates/item_matching/dashboard.html`.
+/// Accepted rows show the contact block instead, so this returns null.
+String? matchingStatusMessage(MatchingTab tab, MatchingStatus status) {
+  final isRequest = tab.isRequestTab;
+  return switch (status) {
+    MatchingStatus.pending => switch (tab) {
+      MatchingTab.incoming ||
+      MatchingTab.offersReceived => 'Waiting for your decision.',
+      MatchingTab.sent => 'Waiting for the item owner\u2019s decision.',
+      MatchingTab.offersSent =>
+        'Waiting for the wanted post owner\u2019s decision.',
+    },
+    MatchingStatus.accepted || MatchingStatus.unknown => null,
+    MatchingStatus.rejected =>
+      isRequest ? 'This request was rejected.' : 'This offer was rejected.',
+    MatchingStatus.cancelled =>
+      isRequest ? 'This request was cancelled.' : 'This offer was cancelled.',
+    MatchingStatus.withdrawn => 'This offer was withdrawn.',
+  };
+}
+
+/// Counterpart phone number. The server only sends it once a match is
+/// accepted, and only when that person has filled it in their profile.
+/// The server's `wa_url` field is ignored on purpose.
+class MatchingContact {
+  const MatchingContact({required this.phone});
+
   final String phone;
-  final String waUrl;
 
   static MatchingContact? maybe(Object? json) {
-    return json is Map<String, dynamic> ? MatchingContact.fromJson(json) : null;
+    if (json is! Map) return null;
+    final phone = json['phone']?.toString().trim() ?? '';
+    return phone.isEmpty ? null : MatchingContact(phone: phone);
   }
 }
 
