@@ -1891,35 +1891,6 @@ class _WantedCardState extends State<_WantedCard> {
                           ),
                         ),
                       ),
-                    if (widget.isOwner)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Transform.rotate(
-                          angle: .08,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: AppColors.violet,
-                                style: BorderStyle.solid,
-                              ),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'YOURS!',
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: AppColors.violet,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),

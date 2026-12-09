@@ -168,6 +168,8 @@ void main() {
     tester,
   ) async {
     await pumpBoard(tester, size: const Size(390, 844));
+    expect(find.text('Manage post'), findsOneWidget);
+    expect(find.text('YOURS!'), findsNothing);
     var grid = tester.widget<GridView>(find.byType(GridView));
     expect(
       (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
