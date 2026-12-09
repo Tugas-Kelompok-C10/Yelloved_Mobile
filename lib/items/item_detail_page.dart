@@ -43,8 +43,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   String? _favoriteAuthorization;
 
   int _cartRequest = 0;
-  int _favoriteRequest = 0;
-
+  Future<bool?>? _favorite;
+  bool _savingFavorite = false;
   int _cartCount = 0;
 
   bool _addingToCart = false;
@@ -65,26 +65,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     super.didChangeDependencies();
 
     final authorization = AppSessionScope.of(context).authorizationHeader;
-
-    if (authorization != _cartAuthorization) {
-      _cartAuthorization = authorization;
-      _cartCount = 0;
-
-      if (authorization != null) {
-        _refreshCartCount(authorization);
-      }
-    }
-
-    if (authorization != _favoriteAuthorization) {
-      _favoriteAuthorization = authorization;
-      _favoriteRequest++;
-
-      if (authorization != null) {
-        _refreshFavorite(authorization);
-      } else {
-        _isFavorited = false;
-      }
-    }
+    if (authorization == _cartAuthorization) return;
+    _cartAuthorization = authorization;
+    _cartCount = 0;
+    _favorite = authorization == null
+        ? null
+        : _loadFavorite(authorization)
+              .then<bool?>((value) => value, onError: (Object _) => null);
+    if (authorization != null) _refreshCartCount(authorization);
   }
 
   @override
@@ -93,6 +81,34 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       _cartApi.close();
     }
     super.dispose();
+  }
+
+  Future<bool> _loadFavorite(String authorization) =>
+      widget.api.itemFavorite(widget.itemId, authorization: authorization);
+
+  Future<void> _changeFavorite(bool? current) async {
+    if (_savingFavorite) return;
+    final session = AppSessionScope.of(context);
+    setState(() => _savingFavorite = true);
+    try {
+      if (!session.isAuthenticated) {
+        await Navigator.of(context).pushNamed<void>('/account');
+        return;
+      }
+      final authorization = session.authorizationHeader!;
+      final saved = await widget.api.itemFavorite(
+        widget.itemId,
+        authorization: authorization,
+        favorite: current != true,
+      );
+      if (mounted && session.authorizationHeader == authorization) {
+        setState(() => _favorite = Future.value(saved));
+      }
+    } catch (_) {
+      if (mounted) _showFeedback('Could not update favorites. Try again.');
+    } finally {
+      if (mounted) setState(() => _savingFavorite = false);
+    }
   }
 
   Future<void> _refreshCartCount(String authorization) async {
@@ -605,9 +621,25 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     if (detail != null) {
       return _ItemDetails(
         detail: detail,
-        isFavorited: _isFavorited,
-        favoriteLoading: _favoriteLoading,
-        onToggleFavorite: _toggleFavorite,
+        favoriteButton: FutureBuilder<bool?>(
+          future: _favorite,
+          builder: (context, snapshot) {
+            final selected = snapshot.data == true;
+            return IconButton.filled(
+              tooltip: selected ? 'Remove from favorites' : 'Add to favorites',
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.lightPaper,
+                foregroundColor: AppColors.violet,
+              ),
+              onPressed:
+                  _savingFavorite ||
+                      snapshot.connectionState == ConnectionState.waiting
+                  ? null
+                  : () => _changeFavorite(snapshot.data),
+              icon: Icon(selected ? Icons.favorite : Icons.favorite_border),
+            );
+          },
+        ),
       );
     }
 
@@ -666,60 +698,81 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         ],
       );
     }
-
-    if (detail.status != 'available' || _owns(detail, session)) {
-      return null;
-    }
-
-    final isSale = detail.listingType == 'sale';
-
-    return Row(
+    if (detail.status != 'available' || _owns(detail, session)) return null;
+    final forSale = detail.listingType == 'sale';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
       children: [
-        IconButton.outlined(
-          tooltip: authorization == null && isSale
-              ? 'Log in to add to cart'
-              : 'Add to cart',
-          onPressed: _addingToCart
-              ? null
-              : () => _addToCart(detail),
-          icon: _addingToCart
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.violet,
-                  ),
-                )
-              : const Icon(Icons.shopping_cart_outlined),
-          style: IconButton.styleFrom(
-            foregroundColor: AppColors.violet,
-            side: const BorderSide(color: AppColors.border),
-            fixedSize: const Size.square(48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: () => forSale
+                    ? _buy(detail)
+                    : _openBuyerAction(detail, (_) async {
+                        _showFeedback(
+                          'Checkout is only available for items for sale.',
+                        );
+                      }),
+                style: _primaryActionStyle,
+                child: const Text('Buy'),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: OutlinedButton(
-            onPressed: () => _offer(detail),
-            style: _outlinedActionStyle,
-            child: const Text(
-              'Make an offer',
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            IconButton.outlined(
+              tooltip: 'Add to cart',
+              onPressed: _addingToCart
+                  ? null
+                  : () => forSale
+                        ? _addToCart(detail)
+                        : _openBuyerAction(detail, (_) async {
+                            _showFeedback(
+                              'Only items for sale can be added to cart.',
+                            );
+                          }),
+              icon: _addingToCart
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.violet,
+                      ),
+                    )
+                  : const Icon(Icons.shopping_cart_outlined),
+              style: IconButton.styleFrom(
+                foregroundColor: AppColors.violet,
+                side: const BorderSide(color: AppColors.border),
+                fixedSize: const Size.square(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: FilledButton(
-            onPressed: () => _buy(detail),
-            style: _primaryActionStyle,
-            child: const Text('Buy'),
-          ),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => _offer(detail),
+                style: _outlinedActionStyle,
+                child: const Text('Make an offer', textAlign: TextAlign.center),
+              ),
+            ),
+            Expanded(
+              child: Tooltip(
+                message: 'Chat with seller',
+                child: OutlinedButton(
+                  onPressed: () => _chat(detail),
+                  style: _outlinedActionStyle,
+                  child: const Text('Chat'),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -779,12 +832,9 @@ class _DetailActionBar extends StatelessWidget {
 }
 
 class _ItemDetails extends StatelessWidget {
-  const _ItemDetails({
-    required this.detail,
-    required this.isFavorited,
-    required this.favoriteLoading,
-    required this.onToggleFavorite,
-  });
+  const _ItemDetails({required this.detail, required this.favoriteButton});
+
+  final Widget favoriteButton;
 
   final CatalogueItemDetail detail;
   final bool isFavorited;
@@ -841,49 +891,18 @@ class _ItemDetails extends StatelessWidget {
       children: [
         AspectRatio(
           aspectRatio: 1,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(
-              AppSizes.radius + 4,
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppSizes.radius + 4),
+                child: ColoredBox(
                   color: AppColors.text,
-                  child: CataloguePhoto(
-                    photoUrl: item.photoUrl,
-                  ),
+                  child: CataloguePhoto(photoUrl: item.photoUrl),
                 ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: IconButton.filled(
-                    tooltip: isFavorited
-                        ? 'Remove from favorites'
-                        : 'Add to favorites',
-                    onPressed: favoriteLoading
-                        ? null
-                        : onToggleFavorite,
-                    icon: favoriteLoading
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : Icon(
-                            isFavorited
-                                ? Icons.favorite
-                                : Icons.favorite_border,
-                          ),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.violet,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              Positioned(top: 12, right: 12, child: favoriteButton),
+            ],
           ),
         ),
         const SizedBox(height: 20),
@@ -1005,10 +1024,25 @@ class _ItemDetails extends StatelessWidget {
         const _DetailSection(
           title: 'Seller reviews',
           children: [
-            _UnavailableDetail(
-              message:
-                  'Ulasan penjual belum terhubung di aplikasi.',
-            ),
+            if (bool.fromEnvironment('DEMO_SELLER_REVIEWS'))
+              Card(
+                color: AppColors.lightPaper,
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.text,
+                    child: Text('R'),
+                  ),
+                  title: Text('Rafi · Demo review'),
+                  subtitle: Text(
+                    '★★★★★\nThe item matched the description. Pickup near campus was quick and easy.',
+                  ),
+                  isThreeLine: true,
+                ),
+              )
+            else
+              _UnavailableDetail(
+                message: 'Seller reviews are not available yet.',
+              ),
           ],
         ),
         const _DetailDivider(),

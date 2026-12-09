@@ -237,8 +237,7 @@ void main() {
       expect(find.text('Lampu meja'), findsNothing);
       expect(find.text('Rp60.000'), findsOneWidget);
       expect(find.text('Beji, Depok'), findsWidgets);
-      expect(find.text('Electronics'), findsWidgets);
-      expect(find.textContaining('SELL'), findsOneWidget);
+      expect(find.textContaining('Electronics ·'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Good').hitTestable(), 180);
       expect(find.text('Good'), findsOneWidget);
       expect(find.text('Available'), findsOneWidget);
