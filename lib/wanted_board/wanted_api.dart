@@ -27,6 +27,7 @@ class WantedApi {
   final http.Client _client;
   final bool _ownsClient;
   final Uri _baseUri;
+  String get cacheSource => _baseUri.origin;
   final Duration timeout;
   final AppSession? session;
   String? _sessionId;

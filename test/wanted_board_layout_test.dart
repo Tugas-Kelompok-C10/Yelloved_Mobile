@@ -14,6 +14,8 @@ import 'package:yelloved_mobile/theme/app_theme.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_offer_form.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_page_cache.dart';
+import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post_detail_page.dart';
 
 http.Response _json(Object data, [int status = 200]) => http.Response.bytes(
@@ -380,6 +382,49 @@ void main() {
     expect(find.text('Unable to load wanted posts.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Fresh API posts replace saved posts when PWS is reachable', (
+    tester,
+  ) async {
+    await pumpBoard(tester, size: const Size(390, 844));
+    expect(find.text('Post 1'), findsOneWidget);
+    firstPostTitle = 'Fresh PWS post';
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+
+    await pumpBoard(tester, size: const Size(390, 844));
+    expect(find.text('Fresh PWS post'), findsOneWidget);
+    expect(find.text('Post 1'), findsNothing);
+    expect(find.text('Offline mode — showing saved posts.'), findsNothing);
+    expect(requestedPages, [1, 1]);
+  });
+
+  test(
+    'Saved pages belong only to the API origin that supplied them',
+    () async {
+      final local = WantedPageCache(source: 'http://localhost:8000');
+      final pws = WantedPageCache(
+        source: 'https://cindy-olivia-yelloved.pws.cs.ui.ac.id',
+      );
+      final page = WantedPostPage.fromJson({
+        'count': 1,
+        'next': null,
+        'previous': null,
+        'results': [_post()],
+      });
+      await local.write(
+        page: 1,
+        search: '',
+        category: '',
+        sort: '',
+        value: page,
+      );
+      expect(
+        await pws.read(page: 1, search: '', category: '', sort: ''),
+        isNull,
+      );
+    },
+  );
 
   testWidgets('Delete hides a post immediately and rolls back on API failure', (
     tester,
