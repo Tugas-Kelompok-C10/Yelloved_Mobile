@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_theme.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
@@ -207,9 +208,9 @@ void main() {
   testWidgets('Two-line card title is visible with a compact budget gap', (
     tester,
   ) async {
-    await (FontLoader('Sora')
-          ..addFont(rootBundle.load('assets/fonts/sora/Sora-Bold.ttf')))
-        .load();
+    await (FontLoader(
+      'Sora',
+    )..addFont(rootBundle.load('assets/fonts/sora/Sora-Bold.ttf'))).load();
     firstPostTitle = 'Green Chili Pepper';
     await pumpBoard(tester, size: const Size(390, 844), theme: AppTheme.light);
     final title = find.text('Green Chili Pepper');
@@ -224,6 +225,17 @@ void main() {
     expect(gap, inInclusiveRange(0, 18));
     expect(tester.takeException(), isNull);
   });
+
+  for (final size in [const Size(320, 720), const Size(390, 844)]) {
+    testWidgets('Card keeps location near its action at $size', (tester) async {
+      await pumpBoard(tester, size: size);
+      final gap =
+          tester.getTopLeft(find.text('Manage post').first).dy -
+          tester.getBottomLeft(find.text('Depok').first).dy;
+      expect(gap, inInclusiveRange(0, 30));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Shows at most 12 posts and loads the selected page', (
     tester,
@@ -294,6 +306,10 @@ void main() {
     tester.widget<FilledButton>(offerButton).onPressed!();
     await tester.pumpAndSettle();
     expect(find.byType(WantedOfferForm), findsOneWidget);
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
+      AppColors.paper,
+    );
 
     await tester.enterText(find.byType(TextFormField).first, '150000');
     await tester.enterText(
@@ -403,6 +419,11 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Edit'));
     await tester.pumpAndSettle();
     expect(find.text('Update wanted post'), findsOneWidget);
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
+      AppColors.paper,
+    );
+    expect(find.text('Category *', findRichText: true), findsOneWidget);
     final fields = find.byType(TextFormField);
     expect(
       tester.widget<TextFormField>(fields.at(0)).controller?.text,
@@ -493,6 +514,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Create a wanted post'), findsOneWidget);
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
+      AppColors.paper,
+    );
+    expect(
+      find.text('Item you are looking for *', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Your location', findRichText: true), findsOneWidget);
 
     await tester.tap(find.byType(TextFormField).first);
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);

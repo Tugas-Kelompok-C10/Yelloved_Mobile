@@ -343,7 +343,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       final created = await showModalBottomSheet<WantedPost>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: AppColors.lightYellow,
+        backgroundColor: AppColors.paper,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -447,7 +447,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       context: feedbackContext,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.lightYellow,
+      backgroundColor: AppColors.paper,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -569,7 +569,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
       context: feedbackContext,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.lightYellow,
+      backgroundColor: AppColors.paper,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -898,10 +898,11 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                   final width = constraints.maxWidth;
                   final columns = width < 900 ? 2 : 4;
                   const crossAxisSpacing = 20.0;
-                  final cardHeight =
-                      242.0 * MediaQuery.textScalerOf(context).scale(1);
                   final cardWidth =
                       (width - crossAxisSpacing * (columns - 1)) / columns;
+                  final cardHeight =
+                      (cardWidth < 140 ? 230.0 : 206.0) *
+                      MediaQuery.textScalerOf(context).scale(1);
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1161,6 +1162,27 @@ class _DashedPinBorder extends CustomPainter {
   bool shouldRepaint(covariant _DashedPinBorder oldDelegate) => false;
 }
 
+Widget _wantedFormLabel(
+  BuildContext context,
+  String label, {
+  required bool isRequired,
+}) {
+  return RichText(
+    text: TextSpan(
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(color: AppColors.violet, fontWeight: FontWeight.w700),
+      children: [
+        TextSpan(text: label),
+        if (isRequired)
+          const TextSpan(
+            text: ' *',
+            style: TextStyle(color: AppColors.error),
+          ),
+      ],
+    ),
+  );
+}
+
 class _WantedPostForm extends StatefulWidget {
   const _WantedPostForm({required this.api, required this.options});
 
@@ -1273,14 +1295,14 @@ class _WantedPostFormState extends State<_WantedPostForm> {
                 const SizedBox(height: 12),
                 _formField(
                   _title,
-                  'Item you are looking for *',
+                  'Item you are looking for',
                   requiredField: true,
                   maxLength: 50,
                   hintText: 'Example: Study desk lamp',
                 ),
                 _formField(
                   _description,
-                  'What do you need? *',
+                  'What do you need?',
                   maxLines: 3,
                   requiredField: true,
                   maxLength: 500,
@@ -1301,11 +1323,15 @@ class _WantedPostFormState extends State<_WantedPostForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          _wantedFormLabel(
+                            context,
+                            'Category',
+                            isRequired: true,
+                          ),
+                          const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
                             initialValue: selected,
-                            decoration: const InputDecoration(
-                              labelText: 'Category *',
-                            ),
+                            decoration: const InputDecoration(),
                             items: categories
                                 .map(
                                   (category) => DropdownMenuItem(
@@ -1327,7 +1353,7 @@ class _WantedPostFormState extends State<_WantedPostForm> {
                 ),
                 _formField(
                   _budget,
-                  'Maximum budget *',
+                  'Maximum budget',
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: false,
                   ),
@@ -1393,30 +1419,39 @@ class _WantedPostFormState extends State<_WantedPostForm> {
   }) {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: TextFormField(
-        controller: controller,
-        maxLines: maxLines,
-        keyboardType: keyboardType,
-        maxLength: maxLength,
-        inputFormatters: numericOnly
-            ? [FilteringTextInputFormatter.digitsOnly]
-            : null,
-        decoration: InputDecoration(labelText: label, hintText: hintText),
-        validator: (value) {
-          final text = value?.trim() ?? '';
-          if (requiredField && text.isEmpty) return 'This field is required.';
-          if (numericOnly) {
-            if (!RegExp(r'^\d+$').hasMatch(text)) {
-              return 'Enter numbers only.';
-            }
-            if (text.length > 12) return 'Maximum is 12 digits.';
-            final amount = int.tryParse(text);
-            if (amount == null || amount <= 0) {
-              return 'Enter a budget greater than Rp0.';
-            }
-          }
-          return null;
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _wantedFormLabel(context, label, isRequired: requiredField),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: controller,
+            maxLines: maxLines,
+            keyboardType: keyboardType,
+            maxLength: maxLength,
+            inputFormatters: numericOnly
+                ? [FilteringTextInputFormatter.digitsOnly]
+                : null,
+            decoration: InputDecoration(hintText: hintText),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (requiredField && text.isEmpty) {
+                return 'This field is required.';
+              }
+              if (numericOnly) {
+                if (!RegExp(r'^\d+$').hasMatch(text)) {
+                  return 'Enter numbers only.';
+                }
+                if (text.length > 12) return 'Maximum is 12 digits.';
+                final amount = int.tryParse(text);
+                if (amount == null || amount <= 0) {
+                  return 'Enter a budget greater than Rp0.';
+                }
+              }
+              return null;
+            },
+          ),
+        ],
       ),
     );
   }
@@ -1553,44 +1588,49 @@ class _WantedPostEditFormState extends State<_WantedPostEditForm> {
                   ),
                   _editField(
                     _title,
-                    'Item you are looking for *',
+                    'Item you are looking for',
                     requiredField: true,
                     maxLength: 50,
                   ),
                   _editField(
                     _description,
-                    'What do you need? *',
+                    'What do you need?',
                     requiredField: true,
                     maxLength: 500,
                     maxLines: 4,
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _category,
-                      decoration: const InputDecoration(
-                        labelText: 'Category *',
-                      ),
-                      items: categories
-                          .map(
-                            (item) => DropdownMenuItem(
-                              value: item.value,
-                              child: Text(item.label),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: _submitting
-                          ? null
-                          : (value) {
-                              if (value != null) {
-                                setState(() => _category = value);
-                              }
-                            },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _wantedFormLabel(context, 'Category', isRequired: true),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          initialValue: _category,
+                          decoration: const InputDecoration(),
+                          items: categories
+                              .map(
+                                (item) => DropdownMenuItem(
+                                  value: item.value,
+                                  child: Text(item.label),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: _submitting
+                              ? null
+                              : (value) {
+                                  if (value != null) {
+                                    setState(() => _category = value);
+                                  }
+                                },
+                        ),
+                      ],
                     ),
                   ),
                   _editField(
                     _budget,
-                    'Maximum budget (Rp) *',
+                    'Maximum budget (Rp)',
                     requiredField: true,
                     numericOnly: true,
                     maxLength: 12,
@@ -1647,24 +1687,33 @@ class _WantedPostEditFormState extends State<_WantedPostEditForm> {
     TextInputType? keyboardType,
   }) => Padding(
     padding: const EdgeInsets.only(top: 12),
-    child: TextFormField(
-      controller: controller,
-      maxLength: maxLength,
-      maxLines: maxLines,
-      keyboardType: keyboardType,
-      inputFormatters: numericOnly
-          ? [FilteringTextInputFormatter.digitsOnly]
-          : null,
-      decoration: InputDecoration(labelText: label),
-      validator: (value) {
-        final text = value?.trim() ?? '';
-        if (requiredField && text.isEmpty) return 'This field is required.';
-        if (numericOnly &&
-            (!RegExp(r'^\d+$').hasMatch(text) || int.tryParse(text) == 0)) {
-          return 'Enter a valid amount using digits only.';
-        }
-        return null;
-      },
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _wantedFormLabel(context, label, isRequired: requiredField),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          maxLength: maxLength,
+          maxLines: maxLines,
+          keyboardType: keyboardType,
+          inputFormatters: numericOnly
+              ? [FilteringTextInputFormatter.digitsOnly]
+              : null,
+          decoration: const InputDecoration(),
+          validator: (value) {
+            final text = value?.trim() ?? '';
+            if (requiredField && text.isEmpty) {
+              return 'This field is required.';
+            }
+            if (numericOnly &&
+                (!RegExp(r'^\d+$').hasMatch(text) || int.tryParse(text) == 0)) {
+              return 'Enter a valid amount using digits only.';
+            }
+            return null;
+          },
+        ),
+      ],
     ),
   );
 }
@@ -1721,7 +1770,7 @@ class _WantedCardState extends State<_WantedCard> {
                     Container(
                       width: double.infinity,
                       height: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(12, 20, 12, 10),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
                       decoration: BoxDecoration(
                         color: noteColor,
                         borderRadius: BorderRadius.circular(18),
@@ -1796,7 +1845,7 @@ class _WantedCardState extends State<_WantedCard> {
                             ],
                           ),
                           const Spacer(),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 6),
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton(
@@ -1805,7 +1854,7 @@ class _WantedCardState extends State<_WantedCard> {
                                 backgroundColor: AppColors.violet,
                                 foregroundColor: AppColors.text,
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
+                                  vertical: 8,
                                 ),
                                 textStyle: Theme.of(context)
                                     .textTheme
