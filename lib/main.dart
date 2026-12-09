@@ -33,6 +33,8 @@ class _MyAppState extends State<MyApp> {
       theme: AppTheme.light,
       builder: (_, child) => HomeTabScope(
         selectHome: () => _homeKey.currentState?.showHome(),
+        selectTransactions: () =>
+            _homeKey.currentState?.showTransactions(),
         child: child!,
       ),
       routes: {

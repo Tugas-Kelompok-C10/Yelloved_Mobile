@@ -13,17 +13,20 @@ class HomeTabScope extends InheritedWidget {
   const HomeTabScope({
     super.key,
     required this.selectHome,
+    required this.selectTransactions,
     required super.child,
   });
 
   final VoidCallback selectHome;
+  final VoidCallback selectTransactions;
 
   static HomeTabScope? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<HomeTabScope>();
 
   @override
   bool updateShouldNotify(HomeTabScope oldWidget) =>
-      oldWidget.selectHome != selectHome;
+      oldWidget.selectHome != selectHome ||
+      oldWidget.selectTransactions != selectTransactions;
 }
 
 final RouteObserver<PageRoute<dynamic>> appRouteObserver =

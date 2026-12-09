@@ -365,6 +365,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             result: result,
             authorization: authorization,
             baseUrl: widget.api.baseUrl,
+            itemImageUrl: detail.item.photoUrl?.toString(),
           ),
         ),
       );

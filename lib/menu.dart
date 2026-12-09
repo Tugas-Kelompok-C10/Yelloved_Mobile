@@ -22,15 +22,19 @@ class MyHomePage extends StatefulWidget {
 
 class MyHomePageState extends State<MyHomePage> {
   int _selectedIndex = 0;
+  int _transactionRefresh = 0;
 
   void showHome() => _selectTab(0);
 
   void showCatalogue() => _selectTab(1);
 
+  void showTransactions() => _selectTab(3);
+
   void _selectTab(int index) {
     FocusScope.of(context).unfocus();
     setState(() {
       _selectedIndex = index;
+      if (index == 3) _transactionRefresh++;
     });
   }
 
@@ -49,7 +53,7 @@ class MyHomePageState extends State<MyHomePage> {
             api: widget.wantedApi,
             onHomeTap: () => _selectTab(0),
           ),
-          const TransactionPage(),
+          TransactionPage(key: ValueKey(_transactionRefresh)),
           const AccountProfilePage(),
         ],
       ),
