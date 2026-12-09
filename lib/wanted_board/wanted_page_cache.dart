@@ -4,8 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_post.dart';
 
 class WantedPageCache {
-  static const _cachePrefix = 'wanted_page_v1_';
-  static const _indexKey = 'wanted_page_v1_index';
+  WantedPageCache({required String source})
+    : _namespace = 'wanted_page_v2_${base64Url.encode(utf8.encode(source))}_';
+
+  final String _namespace;
+  String get _indexKey => '${_namespace}index';
   static const _maxPages = 20;
 
   Future<WantedPostPage?> read({
@@ -88,6 +91,6 @@ class WantedPageCache {
     final queryKey = base64Url.encode(
       utf8.encode('$search\u0000$category\u0000$sort\u0000$page'),
     );
-    return '$_cachePrefix$queryKey';
+    return '$_namespace$queryKey';
   }
 }

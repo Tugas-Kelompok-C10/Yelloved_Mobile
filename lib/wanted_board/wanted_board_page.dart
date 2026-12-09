@@ -45,11 +45,10 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
   int _currentPage = 1;
   bool _checkingCreateAccess = false;
   bool _showingCachedPosts = false;
-  bool _refreshingCachedPosts = false;
   int _loadGeneration = 0;
   int _searchVersion = 0;
   WantedPostPage? _lastLoadedPage;
-  final _pageCache = WantedPageCache();
+  late WantedPageCache _pageCache;
   final _optimisticallyDeletedPostIds = <String>{};
 
   static const _pageSize = 12;
@@ -84,6 +83,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     super.didChangeDependencies();
     if (_api != null) return;
     _api = widget.api ?? WantedApi(session: AppSessionScope.of(context));
+    _pageCache = WantedPageCache(source: _api!.cacheSource);
     _postsFuture = _loadPage();
   }
 
@@ -102,67 +102,6 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     final search = _search;
     final category = _category;
     final sort = _sort;
-    WantedPostPage? cachedPage;
-    try {
-      cachedPage = await _pageCache.read(
-        page: page,
-        search: search,
-        category: category,
-        sort: sort,
-      );
-    } catch (_) {
-      // Cache access is optional; continue to the API if storage is unavailable.
-    }
-    if (cachedPage != null) {
-      if (generation == _loadGeneration) _lastLoadedPage = cachedPage;
-      if (mounted) {
-        setState(() {
-          _showingCachedPosts = true;
-          _refreshingCachedPosts = true;
-        });
-      }
-      unawaited(
-        _refreshCachedPage(
-          generation: generation,
-          page: page,
-          search: search,
-          category: category,
-          sort: sort,
-        ),
-      );
-      return cachedPage;
-    }
-
-    final result = await _api!.fetchWantedPage(
-      page: page,
-      search: search,
-      category: category,
-      sort: sort,
-    );
-    if (generation == _loadGeneration) _lastLoadedPage = result;
-    await _writePageCache(
-      page: page,
-      search: search,
-      category: category,
-      sort: sort,
-      result: result,
-    );
-    if (mounted && generation == _loadGeneration) {
-      setState(() {
-        _showingCachedPosts = false;
-        _refreshingCachedPosts = false;
-      });
-    }
-    return result;
-  }
-
-  Future<void> _refreshCachedPage({
-    required int generation,
-    required int page,
-    required String search,
-    required String category,
-    required String sort,
-  }) async {
     try {
       final result = await _api!.fetchWantedPage(
         page: page,
@@ -178,16 +117,28 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
         sort: sort,
         result: result,
       );
-      if (!mounted || generation != _loadGeneration) return;
-      setState(() {
-        _showingCachedPosts = false;
-        _refreshingCachedPosts = false;
-        _postsFuture = Future.value(result);
-      });
-    } catch (_) {
       if (mounted && generation == _loadGeneration) {
-        setState(() => _refreshingCachedPosts = false);
+        setState(() => _showingCachedPosts = false);
       }
+      return result;
+    } catch (_) {
+      WantedPostPage? cachedPage;
+      try {
+        cachedPage = await _pageCache.read(
+          page: page,
+          search: search,
+          category: category,
+          sort: sort,
+        );
+      } catch (_) {
+        // A cache failure must not hide the original API error.
+      }
+      if (cachedPage == null) rethrow;
+      if (generation == _loadGeneration) _lastLoadedPage = cachedPage;
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _showingCachedPosts = true);
+      }
+      return cachedPage;
     }
   }
 
@@ -716,9 +667,7 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      _refreshingCachedPosts
-                          ? 'Showing saved posts while checking for updates.'
-                          : 'Offline mode — showing saved posts.',
+                      'Offline mode — showing saved posts.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: AppColors.violet,
                         fontWeight: FontWeight.w600,
