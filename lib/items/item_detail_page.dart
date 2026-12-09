@@ -6,6 +6,9 @@ import 'package:yelloved_mobile/chat/chat_api.dart';
 import 'package:yelloved_mobile/chat/chat_page.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/item_matching/matching_api.dart';
+import 'package:yelloved_mobile/transactions/buy_payment_dialog.dart';
+import 'package:yelloved_mobile/transactions/direct_checkout_api.dart';
+import 'package:yelloved_mobile/transactions/payment_instructions_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 
@@ -38,8 +41,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   late final _cartApi = widget.cartApi ?? CartApi();
   String? _cartAuthorization;
   int _cartRequest = 0;
-  Future<bool?>? _favorite;
-  bool _savingFavorite = false;
   int _cartCount = 0;
   bool _addingToCart = false;
   bool _deleting = false;
@@ -58,10 +59,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     if (authorization == _cartAuthorization) return;
     _cartAuthorization = authorization;
     _cartCount = 0;
-    _favorite = authorization == null
-        ? null
-        : _loadFavorite(authorization)
-              .then<bool?>((value) => value, onError: (Object _) => null);
     if (authorization != null) _refreshCartCount(authorization);
   }
 
@@ -69,34 +66,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   void dispose() {
     if (widget.cartApi == null) _cartApi.close();
     super.dispose();
-  }
-
-  Future<bool> _loadFavorite(String authorization) =>
-      widget.api.itemFavorite(widget.itemId, authorization: authorization);
-
-  Future<void> _changeFavorite(bool? current) async {
-    if (_savingFavorite) return;
-    final session = AppSessionScope.of(context);
-    setState(() => _savingFavorite = true);
-    try {
-      if (!session.isAuthenticated) {
-        await Navigator.of(context).pushNamed<void>('/account');
-        return;
-      }
-      final authorization = session.authorizationHeader!;
-      final saved = await widget.api.itemFavorite(
-        widget.itemId,
-        authorization: authorization,
-        favorite: current != true,
-      );
-      if (mounted && session.authorizationHeader == authorization) {
-        setState(() => _favorite = Future.value(saved));
-      }
-    } catch (_) {
-      if (mounted) _showFeedback('Could not update favorites. Try again.');
-    } finally {
-      if (mounted) setState(() => _savingFavorite = false);
-    }
   }
 
   Future<void> _refreshCartCount(String authorization) async {
@@ -202,12 +171,15 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
   Future<void> _chat(CatalogueItemDetail detail) =>
       _openBuyerAction(detail, (session) async {
+        final peerId = detail.sellerId;
+        if (peerId == null) {
+          _showFeedback('Chat with this seller is not available yet.');
+          return;
+        }
         final api = ChatApi(session: session, baseUrl: widget.api.baseUrl);
         final authorization = session.authorizationHeader;
         try {
-          final conversation = await api.startConversation(
-            peerId: detail.sellerId!,
-          );
+          final conversation = await api.startConversation(peerId: peerId);
           if (!mounted || session.authorizationHeader != authorization) return;
           await Navigator.of(context).push<void>(
             MaterialPageRoute(
@@ -226,39 +198,112 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         }
       });
 
+  // ============================================================
+  // DIRECT BUY WITH COD, QRIS, AND VIRTUAL ACCOUNT
+  // ============================================================
+
   Future<void> _buy(CatalogueItemDetail detail) => _openBuyerAction(detail, (
     session,
   ) async {
-    final authorization = session.authorizationHeader!;
-    final meetup = await showDialog<({String location, DateTime time})>(
-      context: context,
-      builder: (_) => CartCheckoutDialog(total: detail.item.price),
-    );
-    if (meetup == null ||
-        !mounted ||
-        session.authorizationHeader != authorization) {
-      return;
-    }
+    final authorization = session.authorizationHeader;
+    if (authorization == null) return;
+
+    final checkoutApi = DirectCheckoutApi(baseUrl: widget.api.baseUrl);
+
     try {
-      final order = await _cartApi.checkoutCod(
-        authorization: authorization,
-        itemId: detail.item.id,
-        meetingLocation: meetup.location,
-        meetingTime: meetup.time,
-      );
-      if (mounted) _showFeedback('Order placed: $order');
-    } on CartApiException catch (error) {
-      if (mounted) {
-        _showFeedback(
-          error.statusCode == 409
-              ? 'You already have a pending order for this item.'
-              : 'Checkout failed. Confirm the item is still available and try again.',
+      // QRIS and Virtual Account require a saved shipping address.
+      // COD does not require an address.
+      var addresses = <CheckoutAddressOption>[];
+
+      try {
+        addresses = await checkoutApi.fetchAddresses(
+          authorization: authorization,
         );
+      } catch (_) {
+        // Still allow COD when address retrieval is unavailable.
+        addresses = <CheckoutAddressOption>[];
+      }
+
+      if (!mounted || session.authorizationHeader != authorization) {
+        return;
+      }
+
+      // Choose payment method.
+      final selection = await showDialog<BuyPaymentSelection>(
+        context: context,
+        builder: (_) =>
+            BuyPaymentDialog(total: detail.item.price, addresses: addresses),
+      );
+
+      if (selection == null ||
+          !mounted ||
+          session.authorizationHeader != authorization) {
+        return;
+      }
+
+      String? meetingLocation;
+      DateTime? meetingTime;
+
+      // COD uses the existing meeting-location/date-time form.
+      if (selection.paymentMethod == 'cod') {
+        final meetup = await showDialog<({String location, DateTime time})>(
+          context: context,
+          builder: (_) => CartCheckoutDialog(total: detail.item.price),
+        );
+
+        if (meetup == null ||
+            !mounted ||
+            session.authorizationHeader != authorization) {
+          return;
+        }
+
+        meetingLocation = meetup.location;
+        meetingTime = meetup.time;
+      }
+
+      // Submit the selected payment method to Django.
+      final result = await checkoutApi.checkoutItem(
+        itemId: detail.item.id,
+        authorization: authorization,
+        paymentMethod: selection.paymentMethod,
+        addressId: selection.addressId,
+        bankCode: selection.bankCode,
+        meetingLocation: meetingLocation,
+        meetingTime: meetingTime,
+      );
+
+      if (!mounted || session.authorizationHeader != authorization) {
+        return;
+      }
+
+      // COD does not need a payment instruction page.
+      if (result.paymentMethod == 'cod') {
+        _showFeedback('Order placed: ${result.orderId}');
+        return;
+      }
+
+      // QRIS and Virtual Account show payment instructions.
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentInstructionsPage(
+            result: result,
+            authorization: authorization,
+            baseUrl: widget.api.baseUrl,
+          ),
+        ),
+      );
+    } on DirectCheckoutException catch (error) {
+      if (mounted) {
+        _showFeedback(error.message);
       }
     } catch (_) {
       if (mounted) {
-        _showFeedback('Could not confirm the order. Check your order history.');
+        _showFeedback(
+          'Checkout gagal diproses. Periksa koneksi dan coba lagi.',
+        );
       }
+    } finally {
+      checkoutApi.close();
     }
   });
 
@@ -382,7 +427,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 680),
-                  child: _body(snapshot, detail, session),
+                  child: _body(snapshot, detail),
                 ),
               ),
             ),
@@ -398,7 +443,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   Widget _body(
     AsyncSnapshot<CatalogueItemDetail> snapshot,
     CatalogueItemDetail? detail,
-    AppSession session,
   ) {
     if (snapshot.connectionState != ConnectionState.done) {
       return const Center(
@@ -408,35 +452,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       );
     }
     if (detail != null) {
-      return _ItemDetails(
-        detail: detail,
-        favoriteButton: FutureBuilder<bool?>(
-          future: _favorite,
-          builder: (context, snapshot) {
-            final selected = snapshot.data == true;
-            return IconButton.filled(
-              tooltip: selected ? 'Remove from favorites' : 'Add to favorites',
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.lightPaper,
-                foregroundColor: AppColors.violet,
-              ),
-              onPressed:
-                  _savingFavorite ||
-                      snapshot.connectionState == ConnectionState.waiting
-                  ? null
-                  : () => _changeFavorite(snapshot.data),
-              icon: Icon(selected ? Icons.favorite : Icons.favorite_border),
-            );
-          },
-        ),
-        onChat:
-            detail.status == 'available' &&
-                detail.acceptsOffers &&
-                detail.sellerId != null &&
-                !_owns(detail, session)
-            ? () => _chat(detail)
-            : null,
-      );
+      return _ItemDetails(detail: detail);
     }
 
     return ListView(
@@ -480,86 +496,99 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             onPressed: _deleting ? null : () => _confirmDelete(detail),
             icon: const Icon(Icons.delete_outline),
             label: Text(_deleting ? 'Menghapus…' : 'Hapus'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.text,
-              side: const BorderSide(color: AppColors.text),
-              minimumSize: const Size(110, 48),
-            ),
+            style: _outlinedActionStyle,
           ),
         ],
       );
     }
     if (detail.status != 'available' || _owns(detail, session)) return null;
-    final forSale = detail.listingType == 'sale';
-    return Row(
+    final canAdd = detail.listingType == 'sale';
+    // A sale always offers Buy, offer and chat like the website. They only
+    // need the item id; the server still rejects a buyer's own listing.
+    final canOffer = canAdd || detail.acceptsOffers;
+    if (!canAdd && !canOffer) return null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        IconButton.outlined(
-          tooltip: forSale && authorization == null
-              ? 'Log in to add to cart'
-              : 'Add to cart',
-          onPressed: _addingToCart
-              ? null
-              : () => forSale
-                    ? _addToCart(detail)
-                    : _showFeedback(
-                        'Only items for sale can be added to cart.',
-                      ),
-          icon: _addingToCart
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.text,
+        if (canAdd)
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => _buy(detail),
+                  style: _primaryActionStyle,
+                  child: const Text('Buy'),
+                ),
+              ),
+              IconButton.outlined(
+                tooltip: authorization == null
+                    ? 'Log in to add to cart'
+                    : 'Add to cart',
+                onPressed: _addingToCart ? null : () => _addToCart(detail),
+                icon: _addingToCart
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.violet,
+                        ),
+                      )
+                    : const Icon(Icons.shopping_cart_outlined),
+                style: IconButton.styleFrom(
+                  foregroundColor: AppColors.violet,
+                  side: const BorderSide(color: AppColors.border),
+                  fixedSize: const Size.square(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                )
-              : const Icon(Icons.shopping_cart_outlined),
-          style: IconButton.styleFrom(
-            foregroundColor: AppColors.text,
-            side: const BorderSide(color: AppColors.text),
-            fixedSize: const Size.square(48),
-            shape: const CircleBorder(),
+                ),
+              ),
+            ],
           ),
-        ),
-        Expanded(
-          child: OutlinedButton(
-            onPressed: () => detail.acceptsOffers
-                ? _offer(detail)
-                : _showFeedback('This listing does not accept offers.'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.text,
-              side: const BorderSide(color: AppColors.text),
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            child: const Text('Make an offer', textAlign: TextAlign.center),
+        if (canOffer)
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _offer(detail),
+                  style: _outlinedActionStyle,
+                  child: const Text(
+                    'Make an offer',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Tooltip(
+                  message: 'Chat with seller',
+                  child: OutlinedButton(
+                    onPressed: () => _chat(detail),
+                    style: _outlinedActionStyle,
+                    child: const Text('Chat'),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-        Expanded(
-          child: FilledButton(
-            onPressed: () {
-              if (!forSale) {
-                _showFeedback('Only items for sale can be purchased.');
-              } else if (detail.sellerId == null) {
-                _showFeedback('Checkout is unavailable for this listing.');
-              } else {
-                _buy(detail);
-              }
-            },
-            style: _primaryActionStyle.copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
-            ),
-            child: const Text('Buy'),
-          ),
-        ),
       ],
     );
   }
 }
 
 final _primaryActionStyle = FilledButton.styleFrom(
-  backgroundColor: AppColors.text,
+  backgroundColor: AppColors.violet,
+  foregroundColor: AppColors.text,
+  minimumSize: const Size(110, 48),
+  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+);
+
+final _outlinedActionStyle = OutlinedButton.styleFrom(
   foregroundColor: AppColors.violet,
+  side: const BorderSide(color: AppColors.border),
   minimumSize: const Size(110, 48),
   textStyle: const TextStyle(fontWeight: FontWeight.w700),
 );
@@ -572,7 +601,10 @@ class _DetailActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppColors.gradient),
+      decoration: const BoxDecoration(
+        color: AppColors.lightPaper,
+        border: Border(top: BorderSide(color: AppColors.violetLightHover)),
+      ),
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -589,22 +621,14 @@ class _DetailActionBar extends StatelessWidget {
 }
 
 class _ItemDetails extends StatelessWidget {
-  const _ItemDetails({
-    required this.detail,
-    required this.favoriteButton,
-    this.onChat,
-  });
-
-  final Widget favoriteButton;
-
-  final VoidCallback? onChat;
+  const _ItemDetails({required this.detail});
 
   final CatalogueItemDetail detail;
 
   static const _categories = {
     'electronics': 'Electronics',
     'books': 'Books & Study',
-    'home': 'Dorm essentials',
+    'home': 'Dorm Essentials',
     'kitchen_houseware': 'Kitchen & Houseware',
     'accessories': 'Accessories',
   };
@@ -619,19 +643,14 @@ class _ItemDetails extends StatelessWidget {
       'fair' => 'Well used',
       _ => detail.condition,
     };
-    final conditionChip = switch (detail.condition) {
-      'like_new' => 'Very good condition',
-      'good' => 'Good condition',
-      _ => condition,
-    };
     final category =
         _categories[detail.category] ??
         catalogueFilters['category']!.options[detail.category] ??
         detail.category;
     final listingType = switch (detail.listingType) {
-      'sale' => 'For sale',
-      'free' => 'Free',
-      'swap' => 'Exchange',
+      'sale' => 'SELL',
+      'free' => 'FREE',
+      'swap' => 'EXCHANGE',
       _ => detail.listingType,
     };
     final status = switch (detail.status) {
@@ -651,18 +670,12 @@ class _ItemDetails extends StatelessWidget {
       children: [
         AspectRatio(
           aspectRatio: 1,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppSizes.radius + 4),
-                child: ColoredBox(
-                  color: AppColors.text,
-                  child: CataloguePhoto(photoUrl: item.photoUrl),
-                ),
-              ),
-              Positioned(top: 12, right: 12, child: favoriteButton),
-            ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppSizes.radius + 4),
+            child: ColoredBox(
+              color: AppColors.text,
+              child: CataloguePhoto(photoUrl: item.photoUrl),
+            ),
           ),
         ),
         const SizedBox(height: 20),
@@ -671,19 +684,6 @@ class _ItemDetails extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _DetailChip(label: listingType, color: AppColors.text),
-                  _DetailChip(
-                    label: category,
-                    color: AppColors.violetLightHover,
-                  ),
-                  _DetailChip(label: conditionChip, color: AppColors.lightBlue),
-                ],
-              ),
-              const SizedBox(height: 12),
               Semantics(
                 header: true,
                 child: Text(
@@ -696,6 +696,14 @@ class _ItemDetails extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
+              Text(
+                '$condition · $category · $listingType',
+                style: textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  color: const Color(0xFF625E50),
+                ),
+              ),
+              const SizedBox(height: 10),
               Text(
                 price,
                 style: textTheme.titleLarge?.copyWith(
@@ -740,12 +748,6 @@ class _ItemDetails extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onChat != null)
-                IconButton.outlined(
-                  tooltip: 'Chat with seller',
-                  onPressed: onChat,
-                  icon: const Icon(Icons.chat_bubble_outline),
-                ),
             ],
           ),
         ),
@@ -764,10 +766,7 @@ class _ItemDetails extends StatelessWidget {
             _ItemSpec(label: 'Condition', value: Text(condition)),
             _ItemSpec(label: 'Category', value: Text(category)),
             _ItemSpec(label: 'Location', value: Text(item.location)),
-            _ItemSpec(
-              label: 'Status',
-              value: _DetailChip(label: status, color: AppColors.text),
-            ),
+            _ItemSpec(label: 'Status', value: Text(status)),
           ],
         ),
         const _DetailDivider(),
@@ -810,34 +809,6 @@ class _ItemDetails extends StatelessWidget {
         ),
         const Divider(color: AppColors.violetLightHover),
       ],
-    );
-  }
-}
-
-class _DetailChip extends StatelessWidget {
-  const _DetailChip({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: AppColors.violet,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
     );
   }
 }
