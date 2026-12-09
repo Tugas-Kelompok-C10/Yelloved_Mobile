@@ -263,6 +263,9 @@ class DirectCheckoutApi {
       body['cod_meeting_location'] = meetingLocation ?? '';
 
       body['cod_meeting_time'] = meetingTime?.toUtc().toIso8601String() ?? '';
+      body['cart_item_ids'] = [
+        await _ensureCartItem(itemId, authorization),
+      ];
     } else {
       // QRIS and Virtual Account require an address.
       if (addressId == null) {
@@ -289,10 +292,6 @@ class DirectCheckoutApi {
     final uri = paymentMethod == 'cod'
         ? _resolve('/transactions/api/checkout/cod/')
         : _resolve('/transactions/api/buy/$itemId/');
-
-    if (paymentMethod == 'cod') {
-      body['item_id'] = itemId;
-    }
 
     http.Response response;
 
@@ -348,6 +347,65 @@ class DirectCheckoutApi {
     }
 
     return DirectCheckoutResult.fromJson(resultData);
+  }
+
+  Future<int> _ensureCartItem(int itemId, String authorization) async {
+    final cartUri = _resolve('/transactions/api/cart/');
+
+    Future<int?> findCartItemId() async {
+      final response = await _client
+          .get(cartUri, headers: _headers(authorization))
+          .timeout(const Duration(seconds: 15));
+      final data = _decode(response);
+      if (response.statusCode != 200) {
+        throw DirectCheckoutException(
+          _message(data, 'Keranjang gagal dimuat untuk checkout.'),
+          statusCode: response.statusCode,
+        );
+      }
+
+      final entries = data['results'];
+      if (entries is List) {
+        for (final entry in entries) {
+          if (entry is! Map) continue;
+          final item = entry['item'];
+          if (item is! Map) continue;
+
+          final entryItemId = int.tryParse(item['id']?.toString() ?? '');
+          final cartItemId = int.tryParse(
+            entry['cart_item_id']?.toString() ?? '',
+          );
+          if (entryItemId == itemId && cartItemId != null) {
+            return cartItemId;
+          }
+        }
+      }
+      return null;
+    }
+
+    final existingCartItemId = await findCartItemId();
+    if (existingCartItemId != null) return existingCartItemId;
+
+    final addUri = _resolve('/transactions/api/cart/add/$itemId/');
+    final addResponse = await _client
+        .post(addUri, headers: _headers(authorization))
+        .timeout(const Duration(seconds: 15));
+    if (addResponse.statusCode < 200 || addResponse.statusCode >= 300) {
+      throw DirectCheckoutException(
+        _message(
+          _decode(addResponse),
+          'Barang gagal disiapkan untuk checkout.',
+        ),
+        statusCode: addResponse.statusCode,
+      );
+    }
+
+    final addedCartItemId = await findCartItemId();
+    if (addedCartItemId != null) return addedCartItemId;
+
+    throw const DirectCheckoutException(
+      'Barang tidak ditemukan di keranjang. Coba checkout kembali.',
+    );
   }
 
   // ----------------------------------------------------------

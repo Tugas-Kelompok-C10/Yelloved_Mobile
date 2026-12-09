@@ -8,6 +8,7 @@ import 'package:yelloved_mobile/item_matching/matching_api.dart';
 import 'package:yelloved_mobile/transactions/direct_checkout_api.dart';
 import 'package:yelloved_mobile/transactions/checkout_page.dart';
 import 'package:yelloved_mobile/transactions/payment_instructions_page.dart';
+import 'package:yelloved_mobile/transactions/order_success_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/theme/app_sizes.dart';
 
@@ -346,7 +347,15 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         return;
       }
       if (result.paymentMethod == 'cod') {
-        _showFeedback('Order placed: ${result.orderId}');
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => OrderSuccessPage(
+              result: result,
+              itemName: detail.item.title,
+              totalAmount: detail.item.price,
+            ),
+          ),
+        );
         return;
       }
       await Navigator.of(context).push<void>(
