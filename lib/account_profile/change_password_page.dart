@@ -43,14 +43,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         confirmPassword: _confirm.text,
       );
       if (!mounted) return;
-      showAccountSnack(context, 'Password berhasil diubah.');
-      if (widget.embedded) {
-        _old.clear();
-        _new.clear();
-        _confirm.clear();
-      } else {
-        Navigator.pop(context);
-      }
+      showAccountSnack(
+        context,
+        'Password berhasil diubah. Silakan login kembali.',
+      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (error) {
       if (mounted) showAccountSnack(context, accountErrorMessage(error));
     } finally {
@@ -70,7 +67,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         children: [
           AccountTextField(
             controller: _old,
-            label: 'Current password',
+            label: 'Old password',
+            isRequired: true,
             icon: Icons.lock_outline,
             obscureText: true,
             validator: requiredField,
@@ -78,14 +76,21 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
           AccountTextField(
             controller: _new,
             label: 'New password',
+            isRequired: true,
             icon: Icons.lock_reset,
             obscureText: true,
             validator: (value) =>
                 value == null || value.length < 8 ? 'Minimal 8 karakter' : null,
           ),
+          Text(
+            'Your password must contain at least 8 characters and cannot be entirely numeric.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
           AccountTextField(
             controller: _confirm,
-            label: 'Confirm new password',
+            label: 'New password confirmation',
+            isRequired: true,
             icon: Icons.lock_reset,
             obscureText: true,
             validator: (value) =>

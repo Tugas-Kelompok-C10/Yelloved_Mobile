@@ -90,6 +90,7 @@ void main() {
     await api.updateProfile(
       name: ' Adib Islami ',
       username: ' adib ',
+      email: ' adib@example.com ',
       phoneNumber: '0812',
       dateOfBirth: DateTime(2004, 3, 7),
     );
@@ -100,6 +101,7 @@ void main() {
     expect(jsonDecode(request.body), {
       'first_name': 'Adib Islami',
       'username': 'adib',
+      'email': 'adib@example.com',
       'phone_number': '0812',
       'date_of_birth': '2004-03-07',
     });
@@ -174,7 +176,9 @@ void main() {
   });
 
   test('change password uses Django PasswordChangeForm field names', () async {
-    final api = apiFor(signedIn(), (_) => json({'message': 'ok'}));
+    final session = signedIn();
+    await ApiService.saveToken('abc123');
+    final api = apiFor(session, (_) => json({'message': 'ok'}));
     await api.changePassword(
       oldPassword: 'old',
       newPassword: 'newpass123',
@@ -185,6 +189,9 @@ void main() {
       'new_password1': 'newpass123',
       'new_password2': 'newpass123',
     });
+    expect(requests.single.url.path, AccountApi.changePasswordPath);
+    expect(session.isAuthenticated, isFalse);
+    expect(await ApiService.getToken(), isNull);
   });
 
   test('legacy {"errors": {...}} responses become readable messages', () async {
@@ -224,7 +231,8 @@ void main() {
   });
 
   test('photo upload is multipart and keeps existing profile fields', () async {
-    final session = signedIn()..updateProfile({'name': 'Adib', 'photo': null});
+    final session = signedIn()
+      ..updateProfile({'id': 7, 'name': 'Adib', 'photo': null});
     late String contentType;
     final api = AccountApi(
       session: session,
@@ -233,7 +241,7 @@ void main() {
         contentType = request.headers['content-type']!;
         expect(request.url.path, '/account/api/mobile/profile/photo/');
         expect(request.headers['Authorization'], 'Token abc123');
-        return json({'photo': '$base/media/p.jpg'});
+        return json({'id': 99, 'photo': '$base/media/p.jpg'});
       }),
     );
 
@@ -243,7 +251,7 @@ void main() {
     );
 
     expect(contentType, startsWith('multipart/form-data'));
-    expect(profile, {'name': 'Adib', 'photo': '$base/media/p.jpg'});
+    expect(profile, {'id': 7, 'name': 'Adib', 'photo': '$base/media/p.jpg'});
   });
 
   test('profile tabs load posted items, favorites and reviews', () async {
