@@ -245,4 +245,47 @@ void main() {
     expect(contentType, startsWith('multipart/form-data'));
     expect(profile, {'name': 'Adib', 'photo': '$base/media/p.jpg'});
   });
+
+  test('profile tabs load posted items, favorites and reviews', () async {
+    final api = apiFor(signedIn(), (request) {
+      expect(request.headers['Authorization'], 'Token abc123');
+      final item = {
+        'id': 7,
+        'title': 'Lamp',
+        'price_display': 'Rp50.000',
+        'location': 'Depok',
+        'image_url': '/media/items/lamp.jpg',
+      };
+      return switch (request.url.path) {
+        AccountApi.postedItemsPath => json([item]),
+        AccountApi.favoriteItemsPath => json(<Object>[]),
+        AccountApi.reviewsPath => json({
+          'review_score': 4.5,
+          'review_count': 2,
+          'reviews': [
+            {
+              'reviewer': 'buyer',
+              'rating': 4,
+              'comment': 'Mantap',
+              'created_at': '2026-12-01T10:00:00+07:00',
+            },
+          ],
+        }),
+        _ => throw StateError('Unexpected ${request.url}'),
+      };
+    });
+
+    final posted = await api.listPostedItems();
+    expect(posted.single.id, 7);
+    expect(posted.single.photoUrl.toString(), '$base/media/items/lamp.jpg');
+    expect(await api.listFavoriteItems(), isEmpty);
+
+    final reviews = await api.getReviews();
+    expect(reviews.label, '4.5 ★ (2 reviews)');
+    expect(reviews.reviews.single.stars, '★★★★☆');
+    expect(
+      const ReviewSummary(score: null, count: 0, reviews: []).label,
+      'No reviews yet',
+    );
+  });
 }

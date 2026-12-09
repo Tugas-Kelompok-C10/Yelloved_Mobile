@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:yelloved_mobile/account_profile/account_models.dart';
 import 'package:yelloved_mobile/core/api_config.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
+import 'package:yelloved_mobile/items/catalogue_api.dart' show CatalogueItem;
 import 'package:yelloved_mobile/services/api_service.dart';
 
 /// Client for the DRF account endpoints in the Django `account_profile` app.
@@ -39,6 +40,9 @@ class AccountApi {
   static const addressesPath = '${_accountRoot}addresses/';
   static const paymentMethodsPath = '${_accountRoot}payment-methods/';
   static const changePasswordPath = '${_accountRoot}change-password/';
+  static const postedItemsPath = '${_accountRoot}profile/items/';
+  static const favoriteItemsPath = '${_accountRoot}profile/favorites/';
+  static const reviewsPath = '${_accountRoot}profile/reviews/';
 
   final String baseUrl;
   final http.Client _client;
@@ -251,6 +255,27 @@ class AccountApi {
 
   Future<void> deletePaymentMethod(int id) =>
       _send('DELETE', '$paymentMethodsPath$id/', authenticated: true);
+
+  // ------------------------------------------------------- profile tabs
+
+  /// Items the signed-in user posted (the profile's Posted tab).
+  Future<List<CatalogueItem>> listPostedItems() => _items(postedItemsPath);
+
+  /// Items the signed-in user liked (the profile's Favorites tab).
+  Future<List<CatalogueItem>> listFavoriteItems() => _items(favoriteItemsPath);
+
+  /// Reviews the signed-in user received as a seller.
+  Future<ReviewSummary> getReviews() async => ReviewSummary.fromJson(
+    await _send('GET', reviewsPath, authenticated: true),
+  );
+
+  Future<List<CatalogueItem>> _items(String path) async {
+    final data = await _send('GET', path, authenticated: true);
+    final uri = _uri(path);
+    return _results(data)
+        .map((entry) => CatalogueItem.fromJson(entry, uri))
+        .toList();
+  }
 
   void close() => _client.close();
 

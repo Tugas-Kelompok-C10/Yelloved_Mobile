@@ -4,9 +4,16 @@ import 'package:yelloved_mobile/account_profile/account_models.dart';
 import 'package:yelloved_mobile/account_profile/account_ui.dart';
 
 class PaymentMethodsPage extends StatefulWidget {
-  const PaymentMethodsPage({super.key, required this.api});
+  const PaymentMethodsPage({
+    super.key,
+    required this.api,
+    this.embedded = false,
+  });
 
   final AccountApi api;
+
+  /// Shown as a tab inside AccountSettingsPage: no app bar of its own.
+  final bool embedded;
 
   @override
   State<PaymentMethodsPage> createState() => _PaymentMethodsPageState();
@@ -58,7 +65,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Payment methods')),
+    appBar: widget.embedded
+        ? null
+        : AppBar(title: const Text('Payment methods')),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: () => _openForm(),
       icon: const Icon(Icons.add),
