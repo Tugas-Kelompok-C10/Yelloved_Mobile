@@ -476,19 +476,38 @@ class _WantedBoardPageState extends State<WantedBoardPage> {
     final confirm = await showDialog<bool>(
       context: feedbackContext,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.lightYellow,
-        title: const Text('Delete wanted post?'),
+        backgroundColor: AppColors.lightPaper,
+        title: Row(
+          children: [
+            const Expanded(child: Text('Delete wanted post?')),
+            IconButton(
+              tooltip: 'Close',
+              onPressed: () => Navigator.pop(dialogContext, false),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
         content: Text(
           '“${post.title}” will be permanently deleted. This action cannot be undone.',
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Delete'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1434,10 +1453,17 @@ class _WantedPostEditFormState extends State<_WantedPostEditForm> {
   late final _description = TextEditingController(
     text: widget.post.description,
   );
-  late final _budget = TextEditingController(text: widget.post.budget ?? '');
+  late final _budget = TextEditingController(
+    text: _editableBudget(widget.post.budget),
+  );
   late final _location = TextEditingController(text: widget.post.location);
   late String _category = widget.post.category;
   bool _submitting = false;
+
+  static String _editableBudget(String? budget) {
+    if (budget == null) return '';
+    return budget.split('.').first;
+  }
 
   @override
   void dispose() {
@@ -1463,7 +1489,7 @@ class _WantedPostEditFormState extends State<_WantedPostEditForm> {
         description: description == widget.post.description
             ? null
             : description,
-        budget: budget == widget.post.budget ? null : budget,
+        budget: budget == _editableBudget(widget.post.budget) ? null : budget,
         category: _category == widget.post.category ? null : _category,
         location: location == widget.post.location ? null : location,
       );
@@ -1509,7 +1535,7 @@ class _WantedPostEditFormState extends State<_WantedPostEditForm> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Edit wanted post',
+                          'Update wanted post',
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                       ),
@@ -1520,6 +1546,10 @@ class _WantedPostEditFormState extends State<_WantedPostEditForm> {
                         icon: const Icon(Icons.close),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Update the details of the item you are looking for.',
                   ),
                   _editField(
                     _title,
