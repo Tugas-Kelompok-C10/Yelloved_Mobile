@@ -4,12 +4,16 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:yelloved_mobile/chat/chat_api.dart';
+import 'package:yelloved_mobile/chat/chat_controller.dart';
 import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key});
+  const ChatPage({super.key, this.api});
+
+  final ChatApi? api;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -17,26 +21,25 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   ChatApi? _api;
-  late Future<ChatConversationPage> _conversations;
+  ChatInboxController? _inbox;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_api != null) return;
-    _api = ChatApi(session: AppSessionScope.of(context));
-    _conversations = _api!.fetchConversations();
+    _api = widget.api ?? ChatApi(session: AppSessionScope.of(context));
+    _inbox = ChatInboxController(_api!)..load();
   }
 
   @override
   void dispose() {
-    _api?.close();
+    _inbox?.dispose();
+    if (widget.api == null) _api?.close();
     super.dispose();
   }
 
   Future<void> _refresh() async {
-    final future = _api!.fetchConversations();
-    setState(() => _conversations = future);
-    await future;
+    await _inbox!.load();
   }
 
   Future<void> _open(ChatConversation conversation) async {
@@ -49,141 +52,88 @@ class _ChatPageState extends State<ChatPage> {
     if (mounted) await _refresh();
   }
 
-  Future<void> _startConversation() async {
-    final controller = TextEditingController();
-    final peerId = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Start a conversation'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'User ID',
-            hintText: 'Enter the user ID',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              int.tryParse(controller.text.trim()),
-            ),
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (peerId == null || !mounted) return;
-    try {
-      final conversation = await _api!.startConversation(peerId: peerId);
-      if (mounted) await _open(conversation);
-    } catch (error) {
-      if (mounted) _showError(error.toString());
-    }
-  }
-
-  void _showError(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      appBar: AppBar(
-        backgroundColor: AppColors.violet,
-        foregroundColor: AppColors.text,
-        title: const Text('Chats'),
-        actions: [
-          IconButton(
-            tooltip: 'Start a conversation',
-            onPressed: _startConversation,
-            icon: const Icon(Icons.edit_square),
-          ),
-        ],
-      ),
-      body: FutureBuilder<ChatConversationPage>(
-        future: _conversations,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            final isLoginError =
-                snapshot.error is ChatApiException &&
-                (snapshot.error! as ChatApiException).statusCode == 401;
-            return _ChatStateMessage(
-              icon: isLoginError
-                  ? Icons.lock_outline
-                  : Icons.chat_bubble_outline,
-              title: isLoginError ? 'Login required' : 'Could not load chats',
-              message: isLoginError
-                  ? 'Log in to view your conversations.'
-                  : snapshot.error.toString(),
-              actionLabel: isLoginError ? 'Login' : 'Retry',
-              onAction: isLoginError
-                  ? () => Navigator.pushNamed(context, '/account')
-                  : _refresh,
-            );
-          }
-          final conversations = snapshot.data!.conversations;
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.lightPaper,
-                    border: Border.all(color: AppColors.border),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                        child: Text(
-                          'Your conversations',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                color: AppColors.violet,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                      if (conversations.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(4, 8, 4, 16),
+    return ChangeNotifierProvider<ChatInboxController>.value(
+      value: _inbox!,
+      child: Scaffold(
+        backgroundColor: AppColors.paper,
+        appBar: AppBar(
+          backgroundColor: AppColors.violet,
+          foregroundColor: AppColors.text,
+          title: const Text('Chats'),
+        ),
+        body: Consumer<ChatInboxController>(
+          builder: (context, inbox, _) {
+            if (inbox.loading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (inbox.error != null) {
+              final isLoginError = inbox.loginRequired;
+              return _ChatStateMessage(
+                icon: isLoginError
+                    ? Icons.lock_outline
+                    : Icons.chat_bubble_outline,
+                title: isLoginError ? 'Login required' : 'Could not load chats',
+                message: isLoginError
+                    ? 'Log in to view your conversations.'
+                    : inbox.error!,
+                actionLabel: isLoginError ? 'Login' : 'Retry',
+                onAction: isLoginError
+                    ? () => Navigator.pushNamed(context, '/account')
+                    : _refresh,
+              );
+            }
+            final conversations = inbox.conversations;
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.lightPaper,
+                      border: Border.all(color: AppColors.border),
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                           child: Text(
-                            'No conversations yet. Start one to say hello.',
-                          ),
-                        )
-                      else
-                        ...conversations.map(
-                          (conversation) => _ConversationTile(
-                            conversation: conversation,
-                            onTap: () => _open(conversation),
+                            'Your conversations',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: AppColors.violet,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                         ),
-                    ],
+                        if (conversations.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(4, 8, 4, 16),
+                            child: Text(
+                              'No conversations yet. Chat with someone from an item or wanted post.',
+                            ),
+                          )
+                        else
+                          ...conversations.map(
+                            (conversation) => _ConversationTile(
+                              conversation: conversation,
+                              onTap: () => _open(conversation),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          );
-        },
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -301,144 +251,58 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
 
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
-  final List<ChatMessage> _messages = [];
+  late final ChatThreadController _chat;
   Timer? _pollTimer;
-  int? _syncCursor;
-  bool _loading = true;
-  bool _loadingOlder = false;
-  bool _sending = false;
-  bool _syncing = false;
-  String? _error;
   PlatformFile? _attachment;
   Uint8List? _attachmentBytes;
 
   @override
   void initState() {
     super.initState();
-    _loadInitial();
-    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _poll());
+    _chat = ChatThreadController(
+      api: widget.api,
+      conversationId: widget.conversation.id,
+    )..addListener(_onChatChanged);
+    _chat.load().then((_) {
+      if (mounted) _scrollToBottom();
+    });
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      final shouldFollow = _isAtBottom;
+      if (await _chat.poll() && shouldFollow) _scrollToBottom();
+    });
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _chat.removeListener(_onChatChanged);
+    _chat.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadInitial() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final page = await widget.api.fetchMessages(widget.conversation.id);
-      if (!mounted) return;
-      setState(() {
-        _messages
-          ..clear()
-          ..addAll(page.messages);
-        _syncCursor = page.syncCursor;
-        _hasOlder = page.hasOlder;
-        _loading = false;
+  void _onChatChanged() {
+    final error = _chat.takeEventError();
+    if (error != null && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showError(error);
       });
-      await _markVisibleMessagesRead(page.messages);
-      _scrollToBottom();
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _error = error.toString();
-          _loading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _poll() async {
-    final cursor = _syncCursor;
-    if (cursor == null || _syncing || !mounted) return;
-    _syncing = true;
-    try {
-      final page = await widget.api.fetchMessages(
-        widget.conversation.id,
-        after: cursor,
-      );
-      if (!mounted) return;
-      final shouldFollow = _isAtBottom;
-      setState(() {
-        _upsertMessages(page.messages);
-        _syncCursor = page.syncCursor ?? _syncCursor;
-      });
-      await _markVisibleMessagesRead(page.messages);
-      if (shouldFollow && page.messages.isNotEmpty) _scrollToBottom();
-    } catch (error) {
-      if (error is ChatApiException && error.statusCode == 401 && mounted) {
-        _showError('Your session expired. Sign in again to continue chatting.');
-      }
-    } finally {
-      _syncing = false;
     }
   }
 
   Future<void> _loadOlder() async {
-    if (_messages.isEmpty || _loadingOlder) return;
-    setState(() => _loadingOlder = true);
     final oldExtent = _scrollController.hasClients
         ? _scrollController.position.maxScrollExtent
         : 0.0;
-    try {
-      final page = await widget.api.fetchMessages(
-        widget.conversation.id,
-        before: _messages.first.id,
-      );
-      if (!mounted) return;
-      setState(() {
-        _upsertMessages(page.messages);
-        _hasOlder = page.hasOlder;
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(
-            _scrollController.position.maxScrollExtent - oldExtent,
-          );
-        }
-      });
-    } catch (error) {
-      if (mounted) _showError(error.toString());
-    } finally {
-      if (mounted) setState(() => _loadingOlder = false);
-    }
-  }
-
-  bool _hasOlder = false;
-
-  void _upsertMessages(List<ChatMessage> incoming) {
-    for (final message in incoming) {
-      final index = _messages.indexWhere((item) => item.id == message.id);
-      if (index < 0) {
-        _messages.add(message);
-      } else {
-        _messages[index] = message;
+    await _chat.loadOlder();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(
+          _scrollController.position.maxScrollExtent - oldExtent,
+        );
       }
-    }
-    _messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-  }
-
-  Future<void> _markVisibleMessagesRead(List<ChatMessage> messages) async {
-    final ids = messages
-        .where((message) => message.unread && !message.mine && !message.deleted)
-        .map((message) => message.id)
-        .toList();
-    if (ids.isEmpty) return;
-    try {
-      await widget.api.markRead(
-        widget.conversation.id,
-        ids: ids.take(50).toList(),
-      );
-    } catch (_) {
-      // A later sync can safely retry acknowledging these incoming messages.
-    }
+    });
   }
 
   bool get _isAtBottom =>
@@ -476,28 +340,19 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   Future<void> _send() async {
     final body = _messageController.text.trim();
     final bytes = _attachmentBytes;
-    if ((body.isEmpty && bytes == null) || _sending) return;
-    setState(() => _sending = true);
-    try {
-      final sent = await widget.api.sendMessage(
-        conversationId: widget.conversation.id,
-        clientId: ChatApi.newClientId(),
-        body: body,
-        attachmentBytes: bytes,
-        attachmentName: _attachment?.name,
-      );
-      if (!mounted) return;
+    if ((body.isEmpty && bytes == null) || _chat.sending) return;
+    final sent = await _chat.send(
+      body: body,
+      attachmentBytes: bytes,
+      attachmentName: _attachment?.name,
+    );
+    if (sent && mounted) {
       setState(() {
-        _upsertMessages([sent]);
         _messageController.clear();
         _attachment = null;
         _attachmentBytes = null;
       });
       _scrollToBottom();
-    } catch (error) {
-      if (mounted) _showError(error.toString());
-    } finally {
-      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -528,16 +383,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     );
     controller.dispose();
     if (body == null || body.trim().isEmpty || !mounted) return;
-    try {
-      final updated = await widget.api.editMessage(
-        messageId: message.id,
-        body: body.trim(),
-        revision: message.revision,
-      );
-      if (mounted) setState(() => _upsertMessages([updated]));
-    } catch (error) {
-      if (mounted) _showError(error.toString());
-    }
+    await _chat.edit(message, body);
   }
 
   Future<void> _delete(ChatMessage message) async {
@@ -559,15 +405,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       ),
     );
     if (shouldDelete != true || !mounted) return;
-    try {
-      final deleted = await widget.api.deleteMessage(
-        messageId: message.id,
-        revision: message.revision,
-      );
-      if (mounted) setState(() => _upsertMessages([deleted]));
-    } catch (error) {
-      if (mounted) _showError(error.toString());
-    }
+    await _chat.delete(message);
   }
 
   Future<void> _openAttachment(ChatMessage message) async {
@@ -630,75 +468,90 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   @override
   Widget build(BuildContext context) {
     final peer = widget.conversation.name;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      appBar: AppBar(
-        backgroundColor: AppColors.violet,
-        foregroundColor: AppColors.text,
-        leadingWidth: 48,
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: AppColors.text,
-              foregroundColor: AppColors.violet,
-              child: Text(_initial(peer)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(peer, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(
-                    'Chat conversation',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: AppColors.text.withValues(alpha: .78),
-                    ),
-                  ),
-                ],
+    return ChangeNotifierProvider<ChatThreadController>.value(
+      value: _chat,
+      child: Scaffold(
+        backgroundColor: AppColors.paper,
+        appBar: AppBar(
+          backgroundColor: AppColors.violet,
+          foregroundColor: AppColors.text,
+          leadingWidth: 48,
+          titleSpacing: 0,
+          title: Row(
+            children: [
+              CircleAvatar(
+                radius: 19,
+                backgroundColor: AppColors.text,
+                foregroundColor: AppColors.violet,
+                child: Text(_initial(peer)),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(peer, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      'Chat conversation',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.text.withValues(alpha: .78),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: Consumer<ChatThreadController>(
+                builder: (context, chat, _) => _buildMessageList(chat),
+              ),
+            ),
+            Consumer<ChatThreadController>(
+              builder: (context, chat, _) => _composer(chat),
             ),
           ],
         ),
       ),
-      body: Column(
-        children: [
-          Expanded(child: _buildMessageList()),
-          _composer(),
-        ],
-      ),
     );
   }
 
-  Widget _buildMessageList() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null && _messages.isEmpty) {
+  Widget _buildMessageList(ChatThreadController chat) {
+    final messages = chat.messages;
+    if (chat.loading) return const Center(child: CircularProgressIndicator());
+    if (chat.error != null && messages.isEmpty) {
       return _ChatStateMessage(
         icon: Icons.chat_bubble_outline,
         title: 'Could not load messages',
-        message: _error!,
+        message: chat.error!,
         actionLabel: 'Retry',
-        onAction: _loadInitial,
+        onAction: () async {
+          await chat.load();
+          if (mounted) _scrollToBottom();
+        },
       );
     }
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-      itemCount: _messages.length + 1 + (_hasOlder ? 1 : 0),
+      itemCount: messages.length + 1 + (chat.hasOlder ? 1 : 0),
       itemBuilder: (context, index) {
-        if (_hasOlder && index == 0) {
+        if (chat.hasOlder && index == 0) {
           return Center(
             child: TextButton(
-              onPressed: _loadingOlder ? null : _loadOlder,
-              child: Text(_loadingOlder ? 'Loading…' : 'Load earlier messages'),
+              onPressed: chat.loadingOlder ? null : _loadOlder,
+              child: Text(
+                chat.loadingOlder ? 'Loading…' : 'Load earlier messages',
+              ),
             ),
           );
         }
-        final messageIndex = index - (_hasOlder ? 1 : 0);
-        if (messageIndex == _messages.length) {
-          return _messages.isEmpty
+        final messageIndex = index - (chat.hasOlder ? 1 : 0);
+        if (messageIndex == messages.length) {
+          return messages.isEmpty
               ? const Padding(
                   padding: EdgeInsets.only(top: 32),
                   child: Text(
@@ -709,7 +562,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                 )
               : const SizedBox(height: 4);
         }
-        final message = _messages[messageIndex];
+        final message = messages[messageIndex];
         return _MessageBubble(
           message: message,
           onEdit: () => _edit(message),
@@ -720,7 +573,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     );
   }
 
-  Widget _composer() {
+  Widget _composer(ChatThreadController chat) {
     return SafeArea(
       top: false,
       child: Container(
@@ -755,7 +608,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                     ),
                     IconButton(
                       tooltip: 'Remove attachment',
-                      onPressed: _sending
+                      onPressed: chat.sending
                           ? null
                           : () => setState(() {
                               _attachment = null;
@@ -768,11 +621,11 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                 ),
               ),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 IconButton(
                   tooltip: 'Attach a file',
-                  onPressed: _sending ? null : _pickAttachment,
+                  onPressed: chat.sending ? null : _pickAttachment,
                   icon: const Icon(Icons.attach_file),
                   color: AppColors.violet,
                 ),
@@ -808,13 +661,13 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                 ),
                 const SizedBox(width: 8),
                 FilledButton(
-                  onPressed: _sending ? null : _send,
+                  onPressed: chat.sending ? null : _send,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(54, 46),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     shape: const StadiumBorder(),
                   ),
-                  child: _sending
+                  child: chat.sending
                       ? const SizedBox(
                           width: 18,
                           height: 18,
