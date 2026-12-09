@@ -4,8 +4,8 @@ import 'package:yelloved_mobile/cart/cart_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 
 import 'package:yelloved_mobile/chat/chat_page.dart';
+import 'package:yelloved_mobile/item_matching/activity_nav_button.dart';
 import 'package:yelloved_mobile/search/global_search_page.dart';
-import 'package:yelloved_mobile/transactions/transaction_page.dart';
 
 class HomeTabScope extends InheritedWidget {
   const HomeTabScope({
@@ -91,18 +91,9 @@ class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
                     Navigator.of(context).pushNamed<void>(CartPage.routeName);
                   },
                 ),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.time),
-                  color: AppColors.text,
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const TransactionPage(),
-                      ),
-                    );
-                  },
-                ),
+                // Activity (Item Matching & Exchange), like the clock icon in
+                // the web navbar. Orders stay in Account settings, as on web.
+                const ActivityNavButton(),
                 IconButton(
                   tooltip: 'Chats',
                   icon: const Icon(Icons.forum_outlined),

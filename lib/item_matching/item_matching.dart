@@ -10,10 +10,17 @@ import 'matching_models.dart';
 
 /// Item matching dashboard: the four tabs from the web.
 class MatchingPage extends StatefulWidget {
-  const MatchingPage({super.key, this.api});
+  const MatchingPage({
+    super.key,
+    this.api,
+    this.initialTab = MatchingTab.incoming,
+  });
 
   /// Injected in tests. When null the page builds and closes its own client.
   final MatchingApi? api;
+
+  /// Tab opened first, e.g. from the navbar Activity popover.
+  final MatchingTab initialTab;
 
   @override
   State<MatchingPage> createState() => _MatchingPageState();
@@ -45,6 +52,7 @@ class _MatchingPageState extends State<MatchingPage> {
     final session = AppSessionScope.of(context);
     return DefaultTabController(
       length: MatchingTab.values.length,
+      initialIndex: widget.initialTab.index,
       child: Scaffold(
         backgroundColor: AppColors.paper,
         body: Column(

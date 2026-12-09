@@ -19,6 +19,14 @@ enum MatchingTab {
 
   /// The user is the receiving party here, so accept/reject apply.
   bool get isActionable => this == incoming || this == offersReceived;
+
+  /// Subtitle in the navbar Activity popover (`short` in tabs.py).
+  String get short => switch (this) {
+    incoming => 'People asking for your items',
+    sent => 'Items you asked for',
+    offersReceived => 'Items offered for your wanted posts',
+    offersSent => 'Your items offered to wanted posts',
+  };
 }
 
 /// Shared by requests and offers: pending, accepted, rejected,
@@ -296,6 +304,49 @@ class OwnItem {
 
   /// Only available items can be offered (same rule as the web form).
   bool get isAvailable => status == 'available';
+}
+
+/// Total and pending rows of one tab, for the navbar Activity popover.
+class MatchingTabStat {
+  const MatchingTabStat({
+    required this.tab,
+    required this.total,
+    required this.pending,
+  });
+
+  final MatchingTab tab;
+  final int total;
+  final int pending;
+}
+
+/// Same numbers as the web navbar: rows that need the user's action
+/// (pending incoming requests/offers) and rows waiting for the other side.
+class MatchingSummary {
+  const MatchingSummary(this.tabs);
+
+  factory MatchingSummary.fromDashboards(List<MatchingDashboard> dashboards) {
+    return MatchingSummary([
+      for (final dashboard in dashboards)
+        MatchingTabStat(
+          tab: dashboard.tab,
+          total: dashboard.requests.length + dashboard.offers.length,
+          pending: [
+            ...dashboard.requests.map((row) => row.status),
+            ...dashboard.offers.map((row) => row.status),
+          ].where((status) => status.isPending).length,
+        ),
+    ]);
+  }
+
+  final List<MatchingTabStat> tabs;
+
+  int get total => tabs.fold(0, (sum, tab) => sum + tab.total);
+  int get actionNeeded => tabs
+      .where((tab) => tab.tab.isActionable)
+      .fold(0, (sum, tab) => sum + tab.pending);
+  int get waiting => tabs
+      .where((tab) => !tab.tab.isActionable)
+      .fold(0, (sum, tab) => sum + tab.pending);
 }
 
 /// One dashboard tab. Exactly one of the lists is filled, by [tab].
