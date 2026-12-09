@@ -116,17 +116,19 @@ void main() {
         }),
       );
 
-      expect(find.text('Exchange'), findsNWidgets(2));
+      expect(find.text('Exchange'), findsOneWidget);
       expect(find.byIcon(Icons.image_not_supported_outlined), findsOneWidget);
       expect(find.byIcon(Icons.favorite_border), findsOneWidget);
       expect(find.text('Buy'), findsOneWidget);
       expect(find.text('Make an offer'), findsOneWidget);
-      expect(find.text('Chat'), findsNothing);
+      expect(find.text('Chat'), findsOneWidget);
+      session.signIn(token: 'catalogue-unit-test', usesTokenAuth: true);
+      await tester.pumpAndSettle();
       final actions = {
         find.byTooltip('Add to cart'):
             'Only items for sale can be added to cart.',
-        find.text('Make an offer'): 'This listing does not accept offers.',
-        find.text('Buy'): 'Only items for sale can be purchased.',
+        find.text('Chat'): 'Chat with this seller is not available yet.',
+        find.text('Buy'): 'Checkout is only available for items for sale.',
       };
       for (final entry in actions.entries) {
         await tester.tap(entry.key);
@@ -172,7 +174,7 @@ void main() {
       }),
     );
 
-    final login = find.byTooltip('Log in to add to cart');
+    final login = find.byTooltip('Add to cart');
     expect(login, findsOneWidget);
     expect(
       tester.getBottomLeft(find.byType(ListView)).dy,
@@ -182,6 +184,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Login route'), findsOneWidget);
   });
+
+  testWidgets(
+    'Free shows the same four actions and prompts guests to sign in',
+    (tester) async {
+      await _openDetail(
+        tester,
+        AppSession(),
+        MockClient((_) async {
+          final payload = jsonDecode(_detail().body) as Map<String, dynamic>;
+          payload['listing_type'] = 'free';
+          payload['price_display'] = 'Free';
+          return http.Response(jsonEncode(payload), 200);
+        }),
+      );
+      for (final action in [
+        find.text('Buy'),
+        find.byTooltip('Add to cart'),
+        find.text('Make an offer'),
+        find.text('Chat'),
+      ]) {
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        expect(find.text('Login route'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
 
   testWidgets('offer keeps its draft after rejection and confirms after save', (
     tester,
@@ -318,11 +348,14 @@ void main() {
       expect(count(), '1');
       final offer = find.text('Make an offer');
       final buy = find.text('Buy');
-      expect(tester.getRect(add).right, lessThan(tester.getRect(offer).left));
-      expect(tester.getRect(offer).right, lessThan(tester.getRect(buy).left));
+      expect(tester.getRect(buy).right, lessThan(tester.getRect(add).left));
+      expect(
+        tester.getRect(add).bottom,
+        lessThan(tester.getRect(offer).center.dy),
+      );
       expect(tester.getRect(buy).right, lessThan(width));
       expect(tester.getRect(openCart).right, lessThan(width));
-      expect(tester.getSize(find.byType(ListView)).height, greaterThan(600));
+      expect(tester.getSize(find.byType(ListView)).height, greaterThan(550));
       expect(
         tester.getBottomLeft(find.byType(ListView)).dy,
         lessThanOrEqualTo(tester.getTopLeft(add).dy),
