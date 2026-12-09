@@ -31,6 +31,20 @@ class _TransactionPageState extends State<TransactionPage>
 
   String selectedBoughtStatus = 'all';
   String selectedSoldStatus = 'all';
+  final Map<String, Future<List<Transaction>>> _transactionRequests = {};
+
+  String _requestKey(String type, String status) => '$type-$status';
+
+  Future<void> _refreshTransactions(String type, String status) async {
+    final key = _requestKey(type, status);
+    final request = fetchTransactions(type, status);
+    setState(() => _transactionRequests[key] = request);
+    try {
+      await request;
+    } catch (_) {
+      // The error state below remains visible and can be refreshed again.
+    }
+  }
 
   Future<List<Transaction>> fetchTransactions(
     String type,
@@ -121,42 +135,68 @@ class _TransactionPageState extends State<TransactionPage>
   }) {
     return FutureBuilder<List<Transaction>>(
       key: ValueKey('$type-$status'),
-      future: fetchTransactions(type, status),
+      future: _transactionRequests.putIfAbsent(
+        _requestKey(type, status),
+        () => fetchTransactions(type, status),
+      ),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(),
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: const [
+              SizedBox(
+                height: 240,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ],
           );
         }
 
         if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                snapshot.error.toString(),
-                textAlign: TextAlign.center,
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(
+                height: 240,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      snapshot.error.toString(),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           );
         }
 
         final transactions = snapshot.data ?? [];
 
         if (transactions.isEmpty) {
-          return Center(
-            child: Text(
-              status == 'all'
-                  ? type == 'bought'
-                      ? 'You have no purchases yet.'
-                      : 'You have no sales yet.'
-                  : 'No transactions with ${status.toUpperCase()} status.',
-              textAlign: TextAlign.center,
-            ),
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(
+                height: 240,
+                child: Center(
+                  child: Text(
+                    status == 'all'
+                        ? type == 'bought'
+                            ? 'You have no purchases yet.'
+                            : 'You have no sales yet.'
+                        : 'No transactions with ${status.toUpperCase()} status.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
           );
         }
 
         return ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           itemCount: transactions.length,
           separatorBuilder: (context, index) =>
@@ -250,9 +290,13 @@ class _TransactionPageState extends State<TransactionPage>
           },
         ),
         Expanded(
-          child: transactionList(
-            type: 'bought',
-            status: selectedBoughtStatus,
+          child: RefreshIndicator(
+            onRefresh: () =>
+                _refreshTransactions('bought', selectedBoughtStatus),
+            child: transactionList(
+              type: 'bought',
+              status: selectedBoughtStatus,
+            ),
           ),
         ),
       ],
@@ -271,9 +315,13 @@ class _TransactionPageState extends State<TransactionPage>
           },
         ),
         Expanded(
-          child: transactionList(
-            type: 'sold',
-            status: selectedSoldStatus,
+          child: RefreshIndicator(
+            onRefresh: () =>
+                _refreshTransactions('sold', selectedSoldStatus),
+            child: transactionList(
+              type: 'sold',
+              status: selectedSoldStatus,
+            ),
           ),
         ),
       ],

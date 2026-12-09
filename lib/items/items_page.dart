@@ -52,6 +52,17 @@ class _ItemsPageState extends State<ItemsPage> {
     });
   }
 
+  Future<void> _refresh() async {
+    _debounce?.cancel();
+    final items = _fetchItems();
+    setState(() => _items = items);
+    try {
+      await items;
+    } catch (_) {
+      // Keep the existing error state and let the user retry from the page.
+    }
+  }
+
   void _reset() {
     _search.clear();
     _selection.clear();
@@ -172,7 +183,10 @@ class _ItemsPageState extends State<ItemsPage> {
               >= 720 => 3,
               _ => 2,
             };
-            return CustomScrollView(
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverPadding(
@@ -269,6 +283,7 @@ class _ItemsPageState extends State<ItemsPage> {
                   ),
                 ),
               ],
+              ),
             );
           },
         ),

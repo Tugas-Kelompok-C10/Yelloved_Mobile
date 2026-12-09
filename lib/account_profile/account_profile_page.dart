@@ -38,6 +38,7 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
   String? _profileUsername;
   _ProfileTab _tab = _ProfileTab.posted;
   Future<ReviewSummary>? _reviews;
+  int _profileRefreshKey = 0;
 
   bool get _signedIn => _session.isAuthenticated;
 
@@ -141,6 +142,19 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
         _profileName = _readName(profile);
         _profileUsername = _readUsername(profile);
       });
+    }
+  }
+
+  Future<void> _refreshProfile() async {
+    final reviews = _api.getReviews();
+    setState(() {
+      _reviews = reviews;
+      _profileRefreshKey++;
+    });
+    try {
+      await reviews;
+    } catch (_) {
+      // The refreshed profile tab keeps its own retry state.
     }
   }
 
@@ -289,53 +303,60 @@ class _AccountProfilePageState extends State<AccountProfilePage> {
     final name = _profileName;
     final photo = _session.profile?['photo']?.toString();
     final reviews = _reviews ??= _api.getReviews();
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (_error != null) ...[
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-          const SizedBox(height: 12),
-        ],
-        _ProfileCard(
-          username: username,
-          fullName: name != null && name != username ? name : null,
-          photoUrl: photo == null || photo.isEmpty ? null : photo,
-          reviews: reviews,
-          onEditProfile: () => _openPage(AccountSettingsPage(api: _api)),
-          onAddItem: () => Navigator.push<void>(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => ItemCreatePage(api: CatalogueApi()),
+    return RefreshIndicator(
+      onRefresh: _refreshProfile,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_error != null) ...[
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            const SizedBox(height: 12),
+          ],
+          _ProfileCard(
+            username: username,
+            fullName: name != null && name != username ? name : null,
+            photoUrl: photo == null || photo.isEmpty ? null : photo,
+            reviews: reviews,
+            onEditProfile: () => _openPage(AccountSettingsPage(api: _api)),
+            onAddItem: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ItemCreatePage(api: CatalogueApi()),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 20),
-        _ProfileTabs(
-          selected: _tab,
-          onSelected: (tab) => setState(() => _tab = tab),
-        ),
-        const SizedBox(height: 16),
-        switch (_tab) {
-          _ProfileTab.wanted => _WantedPostsTab(session: _session),
-          _ProfileTab.posted => _ItemsTab(
-            key: const ValueKey(_ProfileTab.posted),
-            load: _api.listPostedItems,
-            emptyText: 'No items listed yet',
+          const SizedBox(height: 20),
+          _ProfileTabs(
+            selected: _tab,
+            onSelected: (tab) => setState(() => _tab = tab),
           ),
-          _ProfileTab.favorites => _ItemsTab(
-            key: const ValueKey(_ProfileTab.favorites),
-            load: _api.listFavoriteItems,
-            emptyText: 'No favorite items yet',
-          ),
-          _ProfileTab.reviews => _ReviewsTab(
-            reviews: reviews,
-            onRetry: () => setState(() => _reviews = _api.getReviews()),
-          ),
-        },
-      ],
+          const SizedBox(height: 16),
+          switch (_tab) {
+            _ProfileTab.wanted => _WantedPostsTab(
+              key: ValueKey('wanted-$_profileRefreshKey'),
+              session: _session,
+            ),
+            _ProfileTab.posted => _ItemsTab(
+              key: ValueKey('posted-$_profileRefreshKey'),
+              load: _api.listPostedItems,
+              emptyText: 'No items listed yet',
+            ),
+            _ProfileTab.favorites => _ItemsTab(
+              key: ValueKey('favorites-$_profileRefreshKey'),
+              load: _api.listFavoriteItems,
+              emptyText: 'No favorite items yet',
+            ),
+            _ProfileTab.reviews => _ReviewsTab(
+              reviews: reviews,
+              onRetry: () => setState(() => _reviews = _api.getReviews()),
+            ),
+          },
+        ],
+      ),
     );
   }
 }
@@ -656,7 +677,7 @@ class _EmptyState extends StatelessWidget {
 
 /// The signed-in user's own wanted posts, loaded only when the tab opens.
 class _WantedPostsTab extends StatefulWidget {
-  const _WantedPostsTab({required this.session});
+  const _WantedPostsTab({super.key, required this.session});
 
   final AppSession session;
 

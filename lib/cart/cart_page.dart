@@ -86,6 +86,12 @@ class _CartPageState extends State<CartPage> {
     _load(_authorization!);
   }
 
+  Future<void> _refresh() async {
+    final authorization = _authorization;
+    if (authorization == null) return;
+    await _load(authorization);
+  }
+
   void _signIn() {
     if (_needsSignIn) _session.signOut();
     Navigator.of(context).pushNamed<void>('/account');
@@ -247,7 +253,10 @@ class _CartPageState extends State<CartPage> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
-            child: _buildBody(selection),
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: _buildBody(selection),
+            ),
           ),
         ),
       ),
@@ -271,8 +280,16 @@ class _CartPageState extends State<CartPage> {
       );
     }
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(semanticsLabel: 'Loading cart'),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [
+          SizedBox(
+            height: 240,
+            child: Center(
+              child: CircularProgressIndicator(semanticsLabel: 'Loading cart'),
+            ),
+          ),
+        ],
       );
     }
     if (_loadFailed) {
@@ -286,6 +303,7 @@ class _CartPageState extends State<CartPage> {
       return _status(Icons.shopping_cart_outlined, 'Your cart is empty.');
     }
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
       children: [
         const Text('Review your items before checkout.'),
@@ -374,6 +392,7 @@ class _CartPageState extends State<CartPage> {
 
   Widget _status(IconData icon, String message, {Widget? action}) => Center(
     child: SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
