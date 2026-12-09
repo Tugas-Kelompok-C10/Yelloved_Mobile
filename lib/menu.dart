@@ -6,6 +6,7 @@ import 'package:yelloved_mobile/home/home_page.dart';
 import 'package:yelloved_mobile/items/items_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_board_page.dart';
 import 'package:yelloved_mobile/wanted_board/wanted_api.dart';
+import 'package:yelloved_mobile/transactions/transaction_page.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 import 'package:yelloved_mobile/widgets/top_nav.dart';
 
@@ -48,6 +49,7 @@ class MyHomePageState extends State<MyHomePage> {
             api: widget.wantedApi,
             onHomeTap: () => _selectTab(0),
           ),
+          const TransactionPage(),
           const AccountProfilePage(),
         ],
       ),
@@ -57,7 +59,7 @@ class MyHomePageState extends State<MyHomePage> {
           backgroundColor: Colors.transparent,
           indicatorColor: AppColors.text.withValues(alpha: .18),
           elevation: 0,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           selectedIndex: _selectedIndex,
           onDestinationSelected: _selectTab,
           destinations: [
@@ -75,6 +77,10 @@ class MyHomePageState extends State<MyHomePage> {
                 child: const Icon(CupertinoIcons.pin, size: 24),
               ),
               label: 'Wanted Board',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.list_alt_rounded, size: 24),
+              label: 'Transaksi',
             ),
             const NavigationDestination(
               icon: Icon(CupertinoIcons.person, size: 24),

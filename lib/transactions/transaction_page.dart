@@ -2,10 +2,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import 'transaction_detail_page.dart';
 import '../models/transaction.dart';
+import '../core/app_session.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
 
 class TransactionPage extends StatefulWidget {
   const TransactionPage({super.key});
@@ -33,8 +36,15 @@ class _TransactionPageState extends State<TransactionPage>
     String type,
     String status,
   ) async {
-    final response = await ApiService.get(
-      '/transactions/api/history/?type=$type&status=$status',
+    final authorization = AppSessionScope.of(context).authorizationHeader;
+    final response = await http.get(
+      Uri.parse(
+        '${ApiService.baseUrl}/transactions/api/history/?type=$type&status=$status',
+      ),
+      headers: {
+        'Content-Type': 'application/json',
+        if (authorization != null) 'Authorization': authorization,
+      },
     );
 
     if (response.statusCode == 200) {
@@ -90,9 +100,9 @@ class _TransactionPageState extends State<TransactionPage>
             child: ChoiceChip(
               label: Text(filter['label']!),
               selected: isSelected,
-              selectedColor: Colors.green,
+              selectedColor: AppColors.violet,
               labelStyle: TextStyle(
-                color: isSelected ? Colors.white : Colors.black87,
+                color: isSelected ? AppColors.text : AppColors.violet,
                 fontWeight: FontWeight.w500,
               ),
               onSelected: (_) {
@@ -209,7 +219,7 @@ class _TransactionPageState extends State<TransactionPage>
                   Text(
                     'Lihat Detail',
                     style: TextStyle(
-                      color: Colors.green,
+                      color: AppColors.violet,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -217,7 +227,7 @@ class _TransactionPageState extends State<TransactionPage>
                   Icon(
                     Icons.arrow_forward_ios,
                     size: 14,
-                    color: Colors.green,
+                    color: AppColors.violet,
                   ),
                 ],
               ),
@@ -291,13 +301,13 @@ class _TransactionPageState extends State<TransactionPage>
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Transactions'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.violet,
+        foregroundColor: AppColors.text,
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          indicatorColor: AppColors.text,
+          labelColor: AppColors.text,
+          unselectedLabelColor: AppColors.textHover,
           tabs: const [
             Tab(
               icon: Icon(Icons.shopping_bag_outlined),
