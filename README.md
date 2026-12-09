@@ -1,11 +1,7 @@
 # Yelloved 🌱
 
-```bash
-⁠Proyek Tengah Semester — Mata Kuliah Pemrograman Berbasis Platform (PBP) 
-Gasal 2026/2027
-Kelas C
-Tema: Sustainable Living (Slow Fashion & Conscious Shopping)
-```
+Proyek Tengah Semester mata kuliah Pemrograman Berbasis Platform (PBP), kelas C,
+semester gasal 2026/2027. Tema: **Sustainable Living (Slow Fashion & Conscious Shopping)**.
 
 ## Anggota Kelompok
 
@@ -57,7 +53,7 @@ Yelloved merupakan platform jual beli dan pertukaran barang preloved yang dituju
 | Payment & Transaction |  Mengelola proses checkout, pembayaran, dan transaksi barang. Pengguna dapat membuat transaksi, melihat detail dan riwayat transaksi, memperbarui status pembayaran, serta membatalkan transaksi yang masih berjalan. | Dzaky |
 | Items Management | Memungkinkan pengguna menawarkan barang yang sudah tidak digunakan tetapi masih layak pakai. Pengguna dapat membuat, mengubah, dan menghapus posting dengan memasukkan informasi barang, foto, kondisi, dan sebagainya. Pemilik juga dapat memperbarui status barang ketika sudah tidak tersedia. | Adyra |
 | Wanted Board | Menyediakan ruang bagi pengguna yang sedang mencari barang tertentu untuk membuat wanted post. Pengguna dapat menjelaskan barang yang dibutuhkan dan informasi tambahan lainnya. Pengguna lain yang memiliki barang yang sesuai dapat memberikan penawaran terhadap wanted post tersebut. | Cindy |
-| Chat | Percakapan pribadi antar pengguna untuk membahas barang, harga, dan lokasi pertemuan. Pengguna dapat mengirim, mengedit, dan menghapus pesan, melampirkan file/gambar, serta melihat preview percakapan dan badge pesan belum dibaca pada ikon chat di bottom navigation. Modul ini juga mendukung notifikasi push untuk pesan baru. | Cindy |
+| Chat | Percakapan pribadi antar pengguna untuk membahas barang, harga, dan lokasi pertemuan. Pengguna dapat mengirim, mengedit, dan menghapus pesan, melampirkan file/gambar, serta melihat preview percakapan dan indikator pesan belum dibaca. | Cindy |
 | Item Matching & Exchange | Menghubungkan pengguna yang memiliki barang dengan pengguna yang sedang membutuhkannya. Pengguna dapat mengajukan request terhadap suatu barang atau menawarkan barang sebagai respons terhadap wanted post. | Baron |
 
 Setiap modul Django memiliki app sendiri: `account_profile`, `transactions`, `items`, `wanted_board`, `item_matching`, dan `chat`. App `home` menangani halaman utama proyek. Semua app terdaftar di `INSTALLED_APPS` pada `home/settings.py`.
@@ -114,72 +110,83 @@ Komunikasi Data
 - JSON sebagai format pertukaran data
 
 ## Setup dan Menjalankan Proyek
-Pastikan perangkat telah memiliki:
-- Python
-- Django
-- Flutter SDK
-- Dart SDK
-- Git
-- Google Chrome (untuk menjalankan Flutter Web)
+Prasyarat: Flutter SDK dan Android SDK/emulator untuk Android, atau Chrome
+untuk Flutter Web. Periksa instalasi dan perangkat yang tersedia:
 
-### Menjalankan aplikasi mobile dengan backend DRF
+```powershell
+flutter doctor
+flutter devices
+```
 
-Route autentikasi yang terdaftar pada Django saat ini:
+### Menjalankan dengan backend PWS
 
-- `POST /account/api/login/` dengan `username` dan `password` mengembalikan token serta data user.
-- `POST /wanted-post/api/auth/logout/` menghapus token pada server.
-- Token login dipakai oleh Wanted Board dan disimpan juga untuk request Transactions.
+Alamat default API pada `lib/core/api_config.dart` adalah
+`https://cindy-olivia-yelloved.pws.cs.ui.ac.id`. Dari folder `yelloved_mobile`:
 
-Kode untuk endpoint `/account/api/mobile/` ada di `account_profile/mobile_api.py`, tetapi route-nya belum didaftarkan di `account_profile/urls.py` pada repository web saat ini. Karena itu, pendaftaran, profil lengkap, foto, alamat, metode pembayaran, dan ganti password dari Flutter memerlukan route backend tersebut sebelum bisa berfungsi. Login tetap dapat memakai data user dari respons login meskipun endpoint profil belum tersedia.
-- Transactions memakai `GET /transactions/api/` dan mengirim token yang sama. Override path dengan `API_TRANSACTIONS_PATH` jika backend memakai URL berbeda.
-- Kartu aktivitas di profil membuka halaman Items, Wanted Board, dan Transactions. Items dan Wanted Board saat ini masih berupa UI, belum mengambil data DRF.
-
-Alamat default API adalah `https://cindy-olivia-yelloved.pws.cs.ui.ac.id`. Jalankan Flutter seperti biasa untuk memakai URL tersebut:
-
-```bash
+```powershell
+flutter pub get
 flutter run
 ```
 
-Untuk pengembangan lokal, install dependency dan jalankan backend dari folder Django:
+Pilih perangkat dengan `flutter run -d <device-id>` bila ada beberapa perangkat.
+Koneksi internet dan deployment backend yang aktif diperlukan untuk membaca
+atau mengirim data baru.
 
-```bash
-pip install -r requirements.txt
+### Menjalankan dengan backend Django lokal
+
+Clone [repository Django Yelloved](https://github.com/Tugas-Kelompok-C10/Yelloved)
+dan ikuti instruksi `.env`, instalasi dependency, serta migrasi pada README
+backend. Setelah itu, jalankan Django dari folder `Yelloved`:
+
+```powershell
 python manage.py migrate
 python manage.py runserver 0.0.0.0:8000
 ```
 
 Lalu, untuk Android Emulator, jalankan Flutter dari folder mobile dengan alamat host emulator `10.0.2.2`:
 
-```bash
+```powershell
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
 
 Untuk Flutter Web di komputer yang sama dengan Django, gunakan alamat backend lokal:
 
-```bash
+```powershell
 flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
-Path API bisa dioverride setelah route yang sesuai tersedia di backend:
+Perangkat fisik harus memakai alamat backend yang dapat dijangkau dari jaringan
+perangkat itu. Endpoint autentikasi memerlukan migrasi `authtoken` di Django.
+Flutter menggunakan `POST /account/api/login/` untuk login dan
+`POST /wanted-post/api/auth/logout/` untuk logout. Endpoint profil, alamat,
+metode pembayaran, dan ganti password berada di `/account/api/mobile/` serta
+terdaftar pada `account_profile/urls.py`. Jika path backend berbeda, sesuaikan
+`API_LOGIN_PATH`, `API_LOGOUT_PATH`, dan path lain yang didukung klien API.
 
-```bash
-flutter run \
-  --dart-define=API_BASE_URL=http://10.0.2.2:8000 \
-  --dart-define=API_LOGIN_PATH=/account/api/login/ \
-  --dart-define=API_LOGOUT_PATH=/wanted-post/api/auth/logout/ \
-  --dart-define=API_TRANSACTIONS_PATH=/transactions/api/
+### Menjalankan tes
+
+```powershell
+flutter analyze
+flutter test
 ```
 
-Endpoint yang menerima token memerlukan migrasi Django authtoken pada backend lokal. Perubahan route Django juga perlu di-deploy sebelum tersedia di URL publik. Untuk Chrome/iOS atau perangkat fisik saat memakai backend lokal, gunakan URL backend yang dapat dijangkau platform tersebut.
-
-
+Tes Flutter berada di `test/`, termasuk tes API dan widget untuk Wanted Board,
+Chat, akun, pencarian, item, dan navigasi.
 
 ## Sumber Dataset / Public API
 
-- https://dummyjson.com/docs/auth
-- https://dummyjson.com/users
-- https://dummyjson.com/docs/products
-- https://github.com/emsifa/api-wilayah-indonesia.git
+Aplikasi Flutter membaca data pengguna, item, transaksi, chat, dan wanted post
+melalui REST API Django Yelloved. Wanted post berasal dari data yang dibuat
+pengguna di backend, bukan dari daftar hardcoded di aplikasi mobile.
+
+Backend dapat mengimpor contoh item dari
+[DummyJSON Products](https://dummyjson.com/docs/products) melalui perintah
+`import_dummyjson_items`; aplikasi mobile tetap membacanya melalui API Django.
+[DummyJSON Auth](https://dummyjson.com/docs/auth) dan
+[Users](https://dummyjson.com/users) tercatat sebagai sumber data/demo pada
+README backend. [API Wilayah Indonesia](https://github.com/emsifa/api-wilayah-indonesia)
+digunakan pada alur wilayah checkout web. Flutter tidak memanggil layanan
+publik tersebut secara langsung.
 
 ## Roles
 
@@ -188,20 +195,39 @@ Endpoint yang menerima token memerlukan migrasi Django authtoken pada backend lo
 
 ## Links
 
-- Deployment PWS: 
-- Figma: https://www.figma.com/design/vX59epB4suKi9Hn0AvAlCm/Desktop?m=auto&t=lBfJytlKiMLzHr9P-6
+- [Deployment web dan API di PWS](https://cindy-olivia-yelloved.pws.cs.ui.ac.id/)
+- [Repository backend Django](https://github.com/Tugas-Kelompok-C10/Yelloved)
+- [Figma](https://www.figma.com/design/vX59epB4suKi9Hn0AvAlCm/Desktop?m=auto&t=lBfJytlKiMLzHr9P-6)
 
 ## AI Disclosure
 
-Disclosure ini menjelaskan bantuan AI pada pekerjaan proyek.
+Bagian ini mencatat bantuan AI pada pengembangan modul Wanted Board dan Chat
+di aplikasi Flutter, termasuk desain dan dokumentasi yang dikerjakan Cindy.
+Hasil AI ditinjau oleh pengembang dan diverifikasi melalui tes serta pemeriksaan UI.
 
 ### Tools dan tujuan penggunaan
 
-| Tool | Penggunaan dalam pekerjaan ini |
+| Tool | Tujuan penggunaan |
 |---|---|
-| OpenAI Codex / asisten AI | Membantu membaca repository, menjelaskan alur Django/JavaScript, menyusun dan mengubah kode, meninjau edge case, menulis tes, dan membantu commit terarah |
-| Claude Design | Membantu membuat design hi-fi berdasarkan referensi design dan konteks yang diberikan |
+| OpenAI Codex | Membantu menelusuri kode Flutter dan kontrak REST API, mengubah widget dan validasi, menulis tes, serta memeriksa perubahan Git. |
+| Claude Design | Membantu membuat rancangan visual hi-fi dari referensi dan kebutuhan UI yang diberikan. |
+| Image generation di Codex | Membuat aset launcher icon persegi berdasarkan logo proyek; hasilnya diperiksa kembali pada ukuran ikon Android. |
 
-### Strategi prompt
+### Strategi prompt Flutter
 
+Pekerjaan dipecah menjadi perubahan kecil dengan batas modul yang eksplisit.
 
+1. **Tetapkan konteks:** periksa model Dart, klien API, pengelolaan state, widget, dan navigasi sebelum menyimpulkan penyebab masalah; cocokkan path dengan route backend.
+2. **Tetapkan batas:** hanya ubah modul yang diminta, gunakan tema dan widget bersama, pertahankan desain Wanted Board yang sudah disetujui, dan sesuaikan layout untuk layar ponsel serta tablet.
+3. **Minta alur konkret:** misalnya pencarian dengan debounce, filter bersama pagination, kartu Wanted membuka halaman detail, dan tombol “I have it!” membuka form penawaran.
+4. **Minta kasus negatif:** pengguna belum login, respons 401/403/404, koneksi putus dan cache offline, input tidak valid, kiriman ganda, serta form yang tertutup keyboard.
+5. **Verifikasi dan koreksi:** jalankan tes yang relevan dan `flutter analyze`, baca error aktual, bandingkan hasil dengan screenshot/emulator, lalu review diff dan commit sesuai konteks perubahan.
+
+### Keterbatasan AI pada Flutter dan koreksi manual
+
+| Masalah yang ditemukan | Koreksi dan pemeriksaan |
+|---|---|
+| Layout awal Wanted Board/detail pernah tidak sesuai referensi atau menampilkan halaman kosong. | Navigasi, susunan widget, ukuran kartu, dan perilaku scroll diperiksa pada emulator/screenshot lalu direvisi. |
+| Asumsi AI tentang endpoint atau status deployment dapat keliru. | Path autentikasi dan profil dibandingkan dengan route backend; kegagalan API dibedakan dari data kosong dan cache lokal. |
+| Aset launcher yang dihasilkan pertama kali tampak terdistorsi dan kurang kontras. | Aset direvisi menjadi kanvas persegi, logo dipusatkan, dan ikon Android digenerate ulang serta dilihat pada ukuran kecil. |
+| Perintah Flutter dapat mengubah file registrant platform secara otomatis tanpa perubahan logika. | Diff diperiksa dan hanya file yang terkait pekerjaan dimasukkan ke commit. |

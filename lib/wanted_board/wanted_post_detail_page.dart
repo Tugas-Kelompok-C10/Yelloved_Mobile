@@ -82,7 +82,7 @@ class _WantedPostDetailPageState extends State<WantedPostDetailPage> {
                         child: TextButton.icon(
                           onPressed: () => Navigator.maybePop(context),
                           icon: const Icon(Icons.arrow_back),
-                          label: const Text('Back to board'),
+                          label: const Text('Back'),
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.violet,
                             padding: const EdgeInsets.symmetric(horizontal: 4),

@@ -126,6 +126,7 @@ class AccountApi {
       },
     );
     // Password changes revoke every server-side token, including this one.
+    await ApiService.removeToken();
     session.signOut();
   }
 
@@ -141,6 +142,7 @@ class AccountApi {
   Future<Map<String, dynamic>> updateProfile({
     String? name,
     String? username,
+    String? email,
     String? phoneNumber,
     DateTime? dateOfBirth,
     bool clearDateOfBirth = false,
@@ -149,6 +151,7 @@ class AccountApi {
     final body = <String, dynamic>{
       'first_name': ?name?.trim(),
       'username': ?username?.trim(),
+      'email': ?email?.trim(),
       'phone_number': ?phoneNumber?.trim(),
       'gender': ?gender,
       if (dateOfBirth != null) 'date_of_birth': formatDate(dateOfBirth),
@@ -173,8 +176,10 @@ class AccountApi {
       );
     final data = await _dispatch(request, authenticated: true);
     // The photo endpoint returns a partial profile; merge it into the session
-    // so fields such as `name` stay available.
-    return _storeProfile({...?session.profile, ...data});
+    // so fields such as `name` stay available. Its legacy `id` is the Profile
+    // row ID, while the mobile profile and ownership checks use the User ID.
+    final userId = session.profile?['id'];
+    return _storeProfile({...?session.profile, ...data, 'id': ?userId});
   }
 
   static String formatDate(DateTime date) =>
