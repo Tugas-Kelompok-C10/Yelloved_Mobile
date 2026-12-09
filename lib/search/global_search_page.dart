@@ -35,6 +35,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   bool _loading = false;
   bool _expanded = false;
   int _version = 0;
+  int _emptyTab = 0;
 
   @override
   void didChangeDependencies() {
@@ -107,6 +108,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     setState(() {
       _error = null;
       _loading = query.isNotEmpty;
+      _emptyTab = 0;
       if (query.isEmpty) {
         _items = const [];
         _posts = const [];
@@ -311,6 +313,62 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                       icon: const Icon(Icons.refresh),
                       label: const Text('Retry'),
                     ),
+                  ] else if (_items.isEmpty && _posts.isEmpty) ...[
+                    Text(
+                      'Results for “$query”',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (index, label) in const [
+                          (0, 'All'),
+                          (1, 'Items  0'),
+                          (2, 'Wanted Posts  0'),
+                        ])
+                          ChoiceChip(
+                            label: Text(label),
+                            selected: _emptyTab == index,
+                            showCheckmark: false,
+                            selectedColor: AppColors.violet,
+                            labelStyle: TextStyle(
+                              color: _emptyTab == index
+                                  ? AppColors.text
+                                  : AppColors.violet,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _emptyTab = index),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    CustomPaint(
+                      painter: const _EmptySearchBorder(),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'No matches for “$query”.',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Try another keyword, or pin what you need and let the community help you find it.',
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: () => _seeAll(wanted: true),
+                              icon: const Icon(Icons.push_pin_outlined),
+                              label: const Text('Pin What You Wanted'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ] else ...[
                     Text(
                       'Items for sale or free',
@@ -362,4 +420,30 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       ),
     );
   }
+}
+
+class _EmptySearchBorder extends CustomPainter {
+  const _EmptySearchBorder();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final border = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.5),
+          const Radius.circular(20),
+        ),
+      );
+    final paint = Paint()
+      ..color = AppColors.border
+      ..style = PaintingStyle.stroke;
+    for (final metric in border.computeMetrics()) {
+      for (double offset = 0; offset < metric.length; offset += 8) {
+        canvas.drawPath(metric.extractPath(offset, offset + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EmptySearchBorder oldDelegate) => false;
 }

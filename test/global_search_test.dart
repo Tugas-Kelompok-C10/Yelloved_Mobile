@@ -113,4 +113,36 @@ void main() {
     expect(find.byType(WantedPostDetailPage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Search shows an empty result and a Wanted Board action', (
+    tester,
+  ) async {
+    final session = AppSession();
+    final catalogue = CatalogueApi(client: MockClient((_) async => _json([])));
+    final wanted = WantedApi(
+      session: session,
+      client: MockClient((_) async => _json({'count': 0, 'results': []})),
+    );
+    addTearDown(session.dispose);
+    addTearDown(catalogue.close);
+    addTearDown(wanted.close);
+    await tester.pumpWidget(
+      AppSessionScope(
+        session: session,
+        child: MaterialApp(
+          home: GlobalSearchPage(catalogueApi: catalogue, wantedApi: wanted),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'botol');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Results for “botol”'), findsOneWidget);
+    expect(find.text('No matches for “botol”.'), findsOneWidget);
+    expect(find.text('Items  0'), findsOneWidget);
+    expect(find.text('Wanted Posts  0'), findsOneWidget);
+    await tester.tap(find.text('Pin What You Wanted'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wanted Board'), findsWidgets);
+  });
 }
