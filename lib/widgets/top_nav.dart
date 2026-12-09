@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:yelloved_mobile/cart/cart_page.dart';
+import 'package:yelloved_mobile/cart/cart_api.dart';
+import 'package:yelloved_mobile/core/app_session.dart';
 import 'package:yelloved_mobile/theme/app_colors.dart';
 
 import 'package:yelloved_mobile/chat/chat_page.dart';
@@ -24,7 +26,10 @@ class HomeTabScope extends InheritedWidget {
       oldWidget.selectHome != selectHome;
 }
 
-class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
+final RouteObserver<PageRoute<dynamic>> appRouteObserver =
+    RouteObserver<PageRoute<dynamic>>();
+
+class CustomTopNav extends StatefulWidget implements PreferredSizeWidget {
   final VoidCallback? onSearchTap;
   final VoidCallback? onLogoTap;
 
@@ -32,6 +37,56 @@ class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(72);
+
+  @override
+  State<CustomTopNav> createState() => _CustomTopNavState();
+}
+
+class _CustomTopNavState extends State<CustomTopNav> with RouteAware {
+  final _cartApi = CartApi();
+  String? _authorization;
+  int _cartCount = 0;
+  PageRoute<dynamic>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _route) {
+      if (_route != null) appRouteObserver.unsubscribe(this);
+      _route = route;
+      appRouteObserver.subscribe(this, route);
+    }
+    final authorization = AppSessionScope.of(context).authorizationHeader;
+    if (authorization != _authorization) {
+      _authorization = authorization;
+      _cartCount = 0;
+      if (authorization != null) _refreshCartCount(authorization);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    final authorization = _authorization;
+    if (authorization != null) _refreshCartCount(authorization);
+  }
+
+  Future<void> _refreshCartCount(String authorization) async {
+    try {
+      final entries = await _cartApi.fetchCart(authorization);
+      if (!mounted || authorization != _authorization) return;
+      setState(() => _cartCount = entries.length);
+    } catch (_) {
+      // Keep the last known count when the cart cannot be refreshed.
+    }
+  }
+
+  @override
+  void dispose() {
+    appRouteObserver.unsubscribe(this);
+    _cartApi.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +103,7 @@ class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
               label: 'Go to Home',
               child: InkWell(
                 onTap:
-                    onLogoTap ??
+                    widget.onLogoTap ??
                     () {
                       final home = HomeTabScope.maybeOf(context);
                       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -73,7 +128,7 @@ class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
                   color: AppColors.text,
                   tooltip: 'Search items and wanted posts',
                   onPressed:
-                      onSearchTap ??
+                      widget.onSearchTap ??
                       () {
                         Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(
@@ -84,11 +139,37 @@ class CustomTopNav extends StatelessWidget implements PreferredSizeWidget {
                 ),
                 IconButton(
                   tooltip: 'Cart',
-                  icon: const Icon(CupertinoIcons.cart),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(CupertinoIcons.cart),
+                      if (_cartCount > 0)
+                        Positioned(
+                          right: -9,
+                          top: -8,
+                          child: Container(
+                            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: const BoxDecoration(
+                              color: AppColors.lightYellow,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              _cartCount > 99 ? '99+' : '$_cartCount',
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                   color: AppColors.text,
                   onPressed: () {
                     FocusScope.of(context).unfocus();
-                    Navigator.of(context).pushNamed<void>(CartPage.routeName);
+                    Navigator.of(context).pushNamed<void>(CartPage.routeName).then((_) {
+                      final authorization = _authorization;
+                      if (authorization != null) _refreshCartCount(authorization);
+                    });
                   },
                 ),
                 IconButton(

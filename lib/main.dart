@@ -27,6 +27,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorObservers: [appRouteObserver],
       debugShowCheckedModeBanner: false,
       title: 'Yelloved',
       theme: AppTheme.light,

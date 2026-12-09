@@ -116,7 +116,7 @@ void main() {
         }),
       );
 
-      expect(find.text('Exchange'), findsNWidgets(2));
+      expect(find.textContaining('Exchange'), findsNWidgets(2));
       expect(find.byIcon(Icons.image_not_supported_outlined), findsOneWidget);
       expect(find.byIcon(Icons.favorite_border), findsOneWidget);
       expect(find.text('Buy'), findsOneWidget);

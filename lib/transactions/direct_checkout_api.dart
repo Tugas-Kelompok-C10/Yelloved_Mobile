@@ -1,6 +1,7 @@
-
 import 'dart:convert';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 // ============================================================
@@ -45,9 +46,7 @@ class CheckoutAddressOption {
     return parts.isEmpty ? prefix : '$prefix\n$parts';
   }
 
-  factory CheckoutAddressOption.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory CheckoutAddressOption.fromJson(Map<String, dynamic> json) {
     final idValue = json['id'];
 
     final int? parsedId = idValue is num
@@ -55,9 +54,7 @@ class CheckoutAddressOption {
         : int.tryParse(idValue?.toString() ?? '');
 
     if (parsedId == null) {
-      throw const FormatException(
-        'ID alamat tidak valid.',
-      );
+      throw const FormatException('ID alamat tidak valid.');
     }
 
     final defaultValue = json['is_default'];
@@ -70,16 +67,12 @@ class CheckoutAddressOption {
     return CheckoutAddressOption(
       id: parsedId,
       label: json['label']?.toString() ?? 'Alamat',
-      recipientName:
-          json['recipient_name']?.toString() ?? '',
-      phoneNumber:
-          json['phone_number']?.toString() ?? '',
-      streetAddress:
-          json['street_address']?.toString() ?? '',
+      recipientName: json['recipient_name']?.toString() ?? '',
+      phoneNumber: json['phone_number']?.toString() ?? '',
+      streetAddress: json['street_address']?.toString() ?? '',
       city: json['city']?.toString() ?? '',
       province: json['province']?.toString() ?? '',
-      postalCode:
-          json['postal_code']?.toString() ?? '',
+      postalCode: json['postal_code']?.toString() ?? '',
       isDefault: parsedDefault,
     );
   }
@@ -115,9 +108,7 @@ class DirectCheckoutResult {
   final String? virtualAccountBillerCode;
   final DateTime? expiryTime;
 
-  factory DirectCheckoutResult.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory DirectCheckoutResult.fromJson(Map<String, dynamic> json) {
     DateTime? expiry;
 
     final expiryRaw = json['expiry_time']?.toString();
@@ -129,19 +120,13 @@ class DirectCheckoutResult {
     return DirectCheckoutResult(
       orderId: json['order_id']?.toString() ?? '',
       itemName: json['item_name']?.toString() ?? '',
-      totalAmount:
-          json['total_amount']?.toString() ?? '0',
-      paymentMethod:
-          json['payment_method']?.toString() ?? '',
+      totalAmount: json['total_amount']?.toString() ?? '0',
+      paymentMethod: json['payment_method']?.toString() ?? '',
       qrCodeUrl: json['qr_code_url']?.toString(),
-      virtualAccountBank:
-          json['virtual_account_bank']?.toString(),
-      virtualAccountNumber:
-          json['virtual_account_number']?.toString(),
-      virtualAccountBillKey:
-          json['virtual_account_bill_key']?.toString(),
-      virtualAccountBillerCode:
-          json['virtual_account_biller_code']?.toString(),
+      virtualAccountBank: json['virtual_account_bank']?.toString(),
+      virtualAccountNumber: json['virtual_account_number']?.toString(),
+      virtualAccountBillKey: json['virtual_account_bill_key']?.toString(),
+      virtualAccountBillerCode: json['virtual_account_biller_code']?.toString(),
       expiryTime: expiry,
     );
   }
@@ -152,10 +137,7 @@ class DirectCheckoutResult {
 // ============================================================
 
 class DirectCheckoutException implements Exception {
-  const DirectCheckoutException(
-    this.message, {
-    this.statusCode,
-  });
+  const DirectCheckoutException(this.message, {this.statusCode});
 
   final String message;
   final int? statusCode;
@@ -169,12 +151,10 @@ class DirectCheckoutException implements Exception {
 // ============================================================
 
 class DirectCheckoutApi {
-  DirectCheckoutApi({
-    required String baseUrl,
-    http.Client? client,
-  })  : _baseUrl = baseUrl,
-        _client = client ?? http.Client(),
-        _ownsClient = client == null;
+  DirectCheckoutApi({required String baseUrl, http.Client? client})
+    : _baseUrl = baseUrl,
+      _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final String _baseUrl;
   final http.Client _client;
@@ -213,27 +193,17 @@ class DirectCheckoutApi {
     // AccountApi.addressesPath:
     // /account/api/mobile/addresses/
 
-    final uri = _resolve(
-      '/account/api/mobile/addresses/',
-    );
+    final uri = _resolve('/account/api/mobile/addresses/');
 
     final response = await _client
-        .get(
-          uri,
-          headers: _headers(authorization),
-        )
-        .timeout(
-          const Duration(seconds: 15),
-        );
+        .get(uri, headers: _headers(authorization))
+        .timeout(const Duration(seconds: 15));
 
     final data = _decode(response);
 
     if (response.statusCode != 200) {
       throw DirectCheckoutException(
-        _message(
-          data,
-          'Gagal memuat alamat pengiriman.',
-        ),
+        _message(data, 'Gagal memuat alamat pengiriman.'),
         statusCode: response.statusCode,
       );
     }
@@ -252,9 +222,7 @@ class DirectCheckoutApi {
     }
 
     if (results is! List) {
-      throw const DirectCheckoutException(
-        'Format daftar alamat tidak valid.',
-      );
+      throw const DirectCheckoutException('Format daftar alamat tidak valid.');
     }
 
     final addresses = <CheckoutAddressOption>[];
@@ -264,9 +232,7 @@ class DirectCheckoutApi {
 
       try {
         addresses.add(
-          CheckoutAddressOption.fromJson(
-            Map<String, dynamic>.from(entry),
-          ),
+          CheckoutAddressOption.fromJson(Map<String, dynamic>.from(entry)),
         );
       } on FormatException {
         // Skip invalid address entries.
@@ -290,17 +256,13 @@ class DirectCheckoutApi {
     String? meetingLocation,
     DateTime? meetingTime,
   }) async {
-    final body = <String, dynamic>{
-      'payment_method': paymentMethod,
-    };
+    final body = <String, dynamic>{};
 
     // COD does not require a shipping address.
     if (paymentMethod == 'cod') {
-      body['cod_meeting_location'] =
-          meetingLocation ?? '';
+      body['cod_meeting_location'] = meetingLocation ?? '';
 
-      body['cod_meeting_time'] =
-          meetingTime?.toIso8601String() ?? '';
+      body['cod_meeting_time'] = meetingTime?.toUtc().toIso8601String() ?? '';
     } else {
       // QRIS and Virtual Account require an address.
       if (addressId == null) {
@@ -320,48 +282,81 @@ class DirectCheckoutApi {
 
         body['bank_code'] = bankCode;
       }
+
+      body['payment_method'] = paymentMethod;
     }
 
-    final uri = _resolve(
-      '/transactions/api/buy/$itemId/',
-    );
+    final uri = paymentMethod == 'cod'
+        ? _resolve('/transactions/api/checkout/cod/')
+        : _resolve('/transactions/api/buy/$itemId/');
 
-    final response = await _client
-        .post(
-          uri,
-          headers: _headers(authorization),
-          body: jsonEncode(body),
-        )
-        .timeout(
-          const Duration(seconds: 30),
-        );
+    if (paymentMethod == 'cod') {
+      body['item_id'] = itemId;
+    }
+
+    http.Response response;
+
+    try {
+      response = await _client
+          .post(uri, headers: _headers(authorization), body: jsonEncode(body))
+          .timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw const DirectCheckoutException(
+        'Checkout timeout. Periksa koneksi internet, lalu coba lagi.',
+      );
+    } on http.ClientException catch (error) {
+      throw DirectCheckoutException(
+        'Tidak dapat terhubung ke server checkout: ${error.message}',
+      );
+    }
+
+    debugPrint(
+      'CHECKOUT ${response.request?.method ?? 'POST'} '
+      '${uri.toString()} -> ${response.statusCode}',
+    );
 
     final data = _decode(response);
 
-    if (response.statusCode != 201) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final fallback = switch (response.statusCode) {
+        400 =>
+          'Data checkout tidak valid. Periksa alamat atau pilihan pembayaran.',
+        401 || 403 =>
+          'Sesi login tidak valid atau sudah berakhir. Silakan login kembali.',
+        404 => 'Endpoint checkout tidak ditemukan di server.',
+        405 => 'Metode checkout tidak didukung server.',
+        408 || 504 => 'Server checkout timeout. Coba lagi beberapa saat.',
+        500 ||
+        502 ||
+        503 => 'Server checkout sedang bermasalah. Coba lagi beberapa saat.',
+        _ => 'Checkout gagal (HTTP ${response.statusCode}).',
+      };
+
       throw DirectCheckoutException(
-        _message(
-          data,
-          'Checkout gagal. Periksa data dan coba lagi.',
-        ),
+        _message(data, fallback),
         statusCode: response.statusCode,
       );
     }
 
-    return DirectCheckoutResult.fromJson(data);
+    final resultData = data.isEmpty
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(data);
+
+    if (paymentMethod == 'cod') {
+      resultData['payment_method'] =
+          resultData['payment_method']?.toString() ?? 'cod';
+    }
+
+    return DirectCheckoutResult.fromJson(resultData);
   }
 
   // ----------------------------------------------------------
   // JSON DECODER
   // ----------------------------------------------------------
 
-  Map<String, dynamic> _decode(
-    http.Response response,
-  ) {
+  Map<String, dynamic> _decode(http.Response response) {
     try {
-      final decoded = jsonDecode(
-        utf8.decode(response.bodyBytes),
-      );
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
 
       if (decoded is Map) {
         return Map<String, dynamic>.from(decoded);
@@ -369,9 +364,7 @@ class DirectCheckoutApi {
 
       // Support API responses returning a direct JSON list.
       if (decoded is List) {
-        return {
-          'results': decoded,
-        };
+        return {'results': decoded};
       }
     } catch (_) {
       // Use fallback error message for non-JSON responses.
@@ -384,14 +377,8 @@ class DirectCheckoutApi {
   // ERROR MESSAGE
   // ----------------------------------------------------------
 
-  String _message(
-    Map<String, dynamic> data,
-    String fallback,
-  ) {
-    final message =
-        data['message'] ??
-        data['detail'] ??
-        data['error'];
+  String _message(Map<String, dynamic> data, String fallback) {
+    final message = data['message'] ?? data['detail'] ?? data['error'];
 
     if (message is String && message.trim().isNotEmpty) {
       return message;
@@ -401,7 +388,47 @@ class DirectCheckoutApi {
       return message.join('\n');
     }
 
+    final errors = data['errors'] is Map
+        ? Map<String, dynamic>.from(data['errors'] as Map)
+        : data;
+    final lines = <String>[];
+
+    for (final entry in errors.entries) {
+      final value = entry.value;
+      if (value is String &&
+          (entry.key == 'message' ||
+              entry.key == 'detail' ||
+              entry.key == 'error')) {
+        continue;
+      }
+
+      final text = value is List
+          ? value.join(' ')
+          : value is Map
+          ? value.values.join(' ')
+          : value?.toString();
+
+      if (text == null || text.trim().isEmpty) continue;
+      lines.add(
+        entry.key == '__all__' || entry.key == 'non_field_errors'
+            ? text
+            : '${_fieldLabel(entry.key)}: $text',
+      );
+    }
+
+    if (lines.isNotEmpty) {
+      return lines.join('\n');
+    }
+
     return fallback;
+  }
+
+  String _fieldLabel(String key) {
+    final words = key.replaceAll(RegExp(r'\d+$'), '').split('_');
+    final label = words.where((word) => word.isNotEmpty).join(' ');
+
+    if (label.isEmpty) return key;
+    return '${label[0].toUpperCase()}${label.substring(1)}';
   }
 
   // ----------------------------------------------------------
