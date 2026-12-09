@@ -40,7 +40,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   late final _cartApi = widget.cartApi ?? CartApi();
 
   String? _cartAuthorization;
-  String? _favoriteAuthorization;
 
   int _cartRequest = 0;
   Future<bool?>? _favorite;
@@ -50,9 +49,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   bool _addingToCart = false;
   bool _deleting = false;
   bool _openingAction = false;
-
-  bool _isFavorited = false;
-  bool _favoriteLoading = false;
 
   @override
   void initState() {
@@ -126,73 +122,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       setState(() => _cartCount = cart.length);
     } catch (_) {
       // Cart has its own retry screen.
-    }
-  }
-
-  Future<void> _refreshFavorite(String authorization) async {
-    final request = ++_favoriteRequest;
-
-    try {
-      final favorite = await widget.api.itemFavorite(
-        widget.itemId,
-        authorization: authorization,
-      );
-
-      if (!mounted ||
-          request != _favoriteRequest ||
-          authorization != _favoriteAuthorization) {
-        return;
-      }
-
-      setState(() {
-        _isFavorited = favorite;
-      });
-    } catch (_) {
-      // Keep the current favorite state if loading fails.
-    }
-  }
-
-  Future<void> _toggleFavorite() async {
-    final session = AppSessionScope.of(context);
-    final authorization = session.authorizationHeader;
-
-    if (authorization == null) {
-      await Navigator.of(context).pushNamed<void>('/account');
-      return;
-    }
-
-    if (_favoriteLoading) return;
-
-    final nextValue = !_isFavorited;
-
-    setState(() {
-      _favoriteLoading = true;
-    });
-
-    try {
-      final saved = await widget.api.itemFavorite(
-        widget.itemId,
-        authorization: authorization,
-        favorite: nextValue,
-      );
-
-      if (!mounted || authorization != _favoriteAuthorization) {
-        return;
-      }
-
-      setState(() {
-        _isFavorited = saved;
-      });
-    } catch (_) {
-      if (mounted) {
-        _showFeedback('Favorite gagal diperbarui. Coba lagi.');
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _favoriteLoading = false;
-        });
-      }
     }
   }
 
@@ -837,9 +766,6 @@ class _ItemDetails extends StatelessWidget {
   final Widget favoriteButton;
 
   final CatalogueItemDetail detail;
-  final bool isFavorited;
-  final bool favoriteLoading;
-  final VoidCallback onToggleFavorite;
 
   static const _categories = {
     'electronics': 'Electronics',
